@@ -27,6 +27,13 @@ class UserUpdate(BaseModel):
     is_active: bool | None = None
 
 
+class PasswordChange(BaseModel):
+    """`POST /user/password/update`: the session user changes their own password."""
+
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

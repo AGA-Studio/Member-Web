@@ -2,15 +2,20 @@
 
 - Token revocation on logout (H2).
 - Failed-login limit per email (H4).
+- Password changes, which close the sessions opened with the old password.
 """
 
 from datetime import UTC, datetime, timedelta
 
+from fastapi import status
 from sqlmodel import Session, delete
 
 from core.config import settings
+from core.errors import ApiError, ErrorCode
+from core.security import hash_password, verify_password
 from models.login_attempt_model import LoginAttempt
 from models.revoked_token_model import RevokedToken
+from models.user_model import User
 
 
 def revoke_token(session: Session, jti: str, expires_at: datetime) -> None:
@@ -82,3 +87,46 @@ def clear_failed_logins(session: Session, email: str) -> None:
     if attempt is not None:
         session.delete(attempt)
         session.commit()
+
+
+# --- Password changes ------------------------------------------------------------
+
+
+def set_password(user: User, new_password: str) -> None:
+    """Hash the new password and stamp the change: older tokens stop working
+    (`core/security.token_predates_password_change`). The caller commits."""
+    user.hashed_password = hash_password(new_password)
+    user.password_changed_at = _now()
+
+
+def change_own_password(
+    session: Session, user: User, current_password: str, new_password: str
+) -> User:
+    """The session user changes their own password, proving they know the current one.
+
+    Wrong guesses count toward the same per-email lock as the login (H4), so an
+    open session cannot be used to guess the password: 400
+    `current_password_invalid`, and once locked 429 `login_locked`.
+    """
+    retry_after = login_retry_after(session, user.email)
+    if retry_after is not None:
+        raise ApiError(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed attempts. Try again later.",
+            code=ErrorCode.LOGIN_LOCKED,
+            headers={"Retry-After": str(retry_after)},
+        )
+    if not verify_password(current_password, user.hashed_password):
+        register_failed_login(session, user.email)
+        # 400, not 401: the session is fine, and a 401 would log the user out.
+        raise ApiError(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+            code=ErrorCode.CURRENT_PASSWORD_INVALID,
+        )
+    clear_failed_logins(session, user.email)
+    set_password(user, new_password)
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
