@@ -501,6 +501,15 @@ Punto 2.4 de la página de pendientes del backend en la wiki: una contraseña nu
 | `test_the_change_date_is_never_exposed` | `password_changed_at` no aparece en `/user/{user_id}/update` ni en `/auth/me` | ✅ |
 | `TestComparison` | `token_predates_password_change`: sin cambio, antes, igual y después, fecha sin zona (SQLite) y token sin `iat` | ✅ |
 
+### 5.5b3 Cambiar la contraseña propia — `tests/api/test_own_password.py`
+
+| Prueba | Verifica | Resultado |
+|--------|----------|-----------|
+| `TestEveryRole` | Admin, encargado, cajero y plataforma cambian la suya: la vieja ya no entra, la nueva sí, sin `hashed_password` en la respuesta; sin sesión → 401 | ✅ |
+| `TestSessions` | Esta sesión recibe cookie nueva y sigue dentro; la de otro equipo → 401; las sesiones y la contraseña de otros usuarios no cambian | ✅ |
+| `TestCurrentPassword` | Actual incorrecta → 400 `current_password_invalid`, la sesión sigue y nada cambia; al tope de intentos → 429 `login_locked` aun con la correcta; un cambio correcto reinicia la cuenta; cuerpo inválido → 422 (5 casos) | ✅ |
+| `test_inactive_user_cannot_use_it` | Un usuario desactivado → 403 | ✅ |
+
 ### 5.5c Servicio de autenticación — `tests/unit/test_auth_service.py`
 
 | Prueba | Verifica | Resultado |

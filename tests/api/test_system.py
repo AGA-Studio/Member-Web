@@ -11,6 +11,7 @@ EXPECTED_PATHS = {
     "/api/v1/logo/delete",
     "/api/v1/user/photo/update",
     "/api/v1/user/photo/delete",
+    "/api/v1/user/password/update",
     "/api/v1/customer/{customer_id}/photo/update",
     "/api/v1/customer/{customer_id}/photo/delete",
     "/api/v1/user/list",

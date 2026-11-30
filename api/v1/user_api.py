@@ -3,8 +3,6 @@
 Every operation is scoped to the token's business (`BusinessId`).
 """
 
-from datetime import UTC, datetime
-
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
@@ -21,7 +19,7 @@ from core.permissions import Permission
 from core.security import hash_password
 from models.user_model import Role, User
 from schemas.user_schema import UserCreate, UserResponse, UserUpdate
-from services import plan_service
+from services import auth_service, plan_service
 
 router = APIRouter(
     prefix="/user",
@@ -122,8 +120,7 @@ def update_user(
             _ensure_email_available(session, changes["email"])
     password_changed = "password" in changes
     if password_changed:
-        user.hashed_password = hash_password(changes.pop("password"))
-        user.password_changed_at = datetime.now(UTC)
+        auth_service.set_password(user, changes.pop("password"))
     for field, value in changes.items():
         setattr(user, field, value)
     saved = _save(session, user)
