@@ -7,8 +7,9 @@ No session. The checks run cheapest first, and before the body is used:
    `rate_limited` with `Retry-After` (every attempt counts, valid or not).
 3. With `TURNSTILE_ENABLED`, the `X-Turnstile-Token` header → 400 `turnstile_failed`.
 
-There is no auto-login: the frontend sends the new admin to the normal login,
-which keeps Turnstile, the H4 lock and the httpOnly cookie on one path.
+This route issues no session. Right after the 201 the frontend logs the new
+admin in through the normal `/auth/login` with the same email and password, so
+Turnstile, the H4 lock and the httpOnly cookie stay on one path.
 """
 
 from typing import Annotated
