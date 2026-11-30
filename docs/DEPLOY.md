@@ -153,7 +153,7 @@ Cómo se comporta:
 | `SECRET_KEY` | 64 caracteres aleatorios | `python -c "import secrets; print(secrets.token_urlsafe(64))"`; si cambia, se invalidan todas las sesiones |
 | `COOKIE_SECURE` | `true` | Obligatorio con HTTPS; en local va `false` |
 | `CORS_ORIGINS` | `https://memberplus.neyzt.org` | Solo para **desarrollo local**. En producción el navegador llama `/api/*` en el host del frontend y Next lo reescribe hacia el API, así que no hay CORS ni `SameSite=None`. Lista separada por comas, sin barra final |
-| `ENVIRONMENT` | `production` | |
+| `ENVIRONMENT` | `production` | Con `production` la API **no arranca** si `SECRET_KEY` es la del ejemplo o tiene menos de 32 caracteres, o si `COOKIE_SECURE` no es `true` (`core/config.py`); el log del contenedor dice qué falta. Revisar estas variables **antes** de mergear un cambio que las toque |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `480` | Turno completo de caja |
 | `LOGIN_MAX_ATTEMPTS` | `5` | Opcional. Intentos fallidos por email antes de bloquearlo (H4) |
 | `LOGIN_LOCKOUT_MINUTES` | `15` | Opcional. Cuánto dura el bloqueo; responde 429 con `Retry-After` |
