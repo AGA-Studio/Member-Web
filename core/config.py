@@ -115,6 +115,10 @@ class Settings(BaseSettings):
     ai_tools_enabled: bool = True
     ai_timeout_seconds: float = Field(default=20, gt=0, le=120)
     ai_max_rounds: int = Field(default=3, ge=1, le=10)
+    # Usage caps for `/chat/send`, counted in memory (reset on every deploy):
+    # messages per minute for each user and per day for each business.
+    ai_rate_limit_per_minute: int = Field(default=10, ge=1)
+    ai_rate_limit_per_day: int = Field(default=200, ge=1)
 
     @model_validator(mode="after")
     def _refuse_development_values_in_production(self) -> Settings:

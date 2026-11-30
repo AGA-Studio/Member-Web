@@ -172,6 +172,7 @@ Cómo se comporta:
 | `AI_ENABLED` | `true` | Opcional, `false` por defecto: `/chat/send` responde 503 `ai_unavailable`. Encenderlo cuando el equipo fije el modelo gratis |
 | `AI_API_KEY`, `AI_MODEL` | — | Key de Opencode Go (solo en Coolify, nunca en el repo) y el modelo gratis del catálogo. Sin cualquiera de las dos, el chat queda apagado |
 | `AI_BASE_URL`, `AI_SESSION_HEADER` | `https://opencode.ai/inference/go/v1`, `x-opencode-session` | Opcionales. Otro proveedor compatible con OpenAI es cambiar la URL y vaciar la cabecera |
+| `AI_RATE_LIMIT_PER_MINUTE`, `AI_RATE_LIMIT_PER_DAY` | `10`, `200` | Opcionales. Tope de mensajes al chat por minuto y usuario, y por día y negocio; al pasarse, 429 `rate_limited`. Se cuentan en memoria y se reinician con cada despliegue |
 | `AI_TOOLS_ENABLED`, `AI_TIMEOUT_SECONDS`, `AI_MAX_ROUNDS` | `true`, `20`, `3` | Opcionales. `false` si el modelo no maneja herramientas: el backend manda el resumen y los niveles en el prompt |
 | `PORT` | `8000` | Lo lee el entrypoint; Coolify puede inyectarlo |
 

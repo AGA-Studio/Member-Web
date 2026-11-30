@@ -312,3 +312,71 @@ class TestAccess:
     def test_invalid_body_is_422(self, client: TestClient, two_businesses, provider, body):
         login(client, "admin.a@demo.mx")
         assert client.post(URL, json=body).status_code == 422
+
+
+class TestUsageLimits:
+    """Caps per user per minute and per business per day (wiki 2.5), in memory."""
+
+    def test_over_the_minute_cap_is_429(
+        self, client: TestClient, two_businesses, provider, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(settings, "ai_rate_limit_per_minute", 2)
+        login(client, "admin.a@demo.mx")
+        assert [client.post(URL, json=question()).status_code for _ in range(2)] == [200, 200]
+        response = client.post(URL, json=question())
+        assert (response.status_code, response.json()["code"]) == (429, "rate_limited")
+        assert 1 <= int(response.headers["Retry-After"]) <= 60
+        assert len(provider.requests) == 2
+
+    def test_the_minute_cap_is_per_user(
+        self, client: TestClient, two_businesses, provider, make_user, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(settings, "ai_rate_limit_per_minute", 1)
+        make_user("admin2.a@demo.mx", business=two_businesses["business_a"], role=Role.ADMIN)
+        login(client, "admin.a@demo.mx")
+        assert client.post(URL, json=question()).status_code == 200
+        assert client.post(URL, json=question()).status_code == 429
+        login(client, "admin2.a@demo.mx")
+        assert client.post(URL, json=question()).status_code == 200
+
+    def test_the_day_cap_is_shared_by_the_business(
+        self, client: TestClient, two_businesses, provider, make_user, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(settings, "ai_rate_limit_per_day", 2)
+        make_user("admin2.a@demo.mx", business=two_businesses["business_a"], role=Role.ADMIN)
+        login(client, "admin.a@demo.mx")
+        assert client.post(URL, json=question()).status_code == 200
+        login(client, "admin2.a@demo.mx")
+        assert client.post(URL, json=question()).status_code == 200
+        response = client.post(URL, json=question())
+        assert (response.status_code, response.json()["code"]) == (429, "rate_limited")
+        assert int(response.headers["Retry-After"]) > 60
+
+    def test_one_business_does_not_use_up_another(
+        self, client: TestClient, two_businesses, provider, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(settings, "ai_rate_limit_per_day", 1)
+        login(client, "admin.a@demo.mx")
+        assert client.post(URL, json=question()).status_code == 200
+        assert client.post(URL, json=question()).status_code == 429
+        login(client, "admin.b@demo.mx")
+        assert client.post(URL, json=question()).status_code == 200
+
+    def test_refused_requests_do_not_count(
+        self, client: TestClient, session: Session, two_businesses, provider, monkeypatch
+    ) -> None:
+        """A 403 (permission or plan) never touches the quota."""
+        monkeypatch.setattr(settings, "ai_rate_limit_per_day", 1)
+        business = two_businesses["business_a"]
+        chain = business.plan_id
+        business.plan_id = plan_service.get_by_key(session, "free").id
+        session.add(business)
+        session.commit()
+        login(client, "employee.a@demo.mx")
+        assert client.post(URL, json=question()).status_code == 403
+        login(client, "admin.a@demo.mx")
+        assert client.post(URL, json=question()).status_code == 403
+        business.plan_id = chain
+        session.add(business)
+        session.commit()
+        assert client.post(URL, json=question()).status_code == 200
