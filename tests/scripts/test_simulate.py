@@ -37,9 +37,12 @@ from scripts.simulate import (
 from services.customer_service import as_utc, balance_of
 
 PASSWORD = "seed-password-123"
-# Fixed "today": the seed reads the real clock, so the assertions below are
-# written against a moment safely inside every card window of the seed data.
-NOW = datetime(2026, 11, 20, 18, 0, tzinfo=UTC)
+# "Today" for these tests. The seed dates its cards from the real clock
+# ("issued 400 days ago", "cancelled 7 days ago"), so NOW has to move with it:
+# a fixed date drifts out of the seed's card windows as days pass (a cancelled
+# card stopped being cancelled "at NOW" a week after the date was written).
+# Rounded to the hour so one run uses one stable moment.
+NOW = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
 
 
 def minimal_businesses(
