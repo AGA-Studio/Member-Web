@@ -61,7 +61,7 @@ flowchart TB
     CORE --> C2["cors.py — setup_cors(app)"]
     CORE --> C3["security.py — Argon2id + JWT"]
     CORE --> C4["errors.py — ApiError · ErrorCode (code estable en errores)"]
-    CORE --> C5["rate_limit.py — SlidingWindowLimiter (límite por IP en memoria)"]
+    CORE --> C5["rate_limit.py — SlidingWindowLimiter (límites en memoria: por IP, usuario o negocio)"]
     DBF --> D1["database.py — engine · check_database_connection · get_session"]
     DBF --> D2["rls.py — Row Level Security: rol memberplus_tenant · activate"]
     MIGR --> MG1["env.py — conecta Alembic con settings y models"]
@@ -464,6 +464,7 @@ sequenceDiagram
 - **Degradación (RNF-06).** `AI_ENABLED` apagado (por defecto, CI y sin internet), sin modelo o sin key, o el proveedor falla o tarda: 503 `ai_unavailable`. Nada más del panel depende del chat.
 - **Privacidad (RNF-02).** La pregunta y lo que consultan las herramientas viajan al proveedor. El aviso en el chat lo pinta el frontend; la key nunca se registra en logs.
 - **Plan.** La ruta exige `ai_enabled` en el plan efectivo (403 `plan_required`). `ai_messages_month` todavía no se cuenta: con un modelo gratis no hace falta cuota.
+- **Tope de uso.** Después del permiso y del plan, `usage_guard` cuenta cada mensaje en memoria (`core/rate_limit.py`): `AI_RATE_LIMIT_PER_MINUTE` por usuario (10) y `AI_RATE_LIMIT_PER_DAY` por negocio (200). Al pasarse, 429 `rate_limited` con `Retry-After`, sin llamar al proveedor. Una petición rechazada con 403 no gasta cupo. Los contadores se reinician con cada despliegue y no sustituyen a `ai_messages_month`.
 
 ### Imágenes: logo, foto del cliente y foto de perfil
 
@@ -537,7 +538,7 @@ Prefijo común: `/api/v1`. Documentación interactiva en `http://127.0.0.1:8000/
 | GET | `/api/v1/plan/summary` | admin | Plan del negocio de la sesión: `plan` (el efectivo, con la forma de `/plan/list`), `assigned_plan_key` (el guardado; difiere si la prueba venció), `trial_ends_at`, `trial_active`, `unit_price_cents`, `usage` (`customers` y `users`, cada uno con `used` y `limit`; `null` = sin límite) y `can_change_plan` (el admin puede cambiarlo desde el panel) |
 | PATCH | `/api/v1/plan/update` | admin | El admin cambia el plan de su negocio (pago simulado en el frontend). Cuerpo `plan_id`. Responde lo mismo que `/plan/summary`. Termina la prueba en curso y fija `unit_price_cents` al precio del plan. 403 `plan_change_closed` (interruptor `PLAN_SELF_SERVICE_ENABLED` apagado o plan oculto), 422 `plan_invalid` (inexistente u oculto), 409 `plan_unchanged` (ya es el plan contratado, sin prueba) |
 | POST | `/api/v1/registration/create` | — (público) | Alta de negocio (issue #69): `business_name`, `admin_name`, `email`, `password` y `plan_id` opcional (sin él, el plan por defecto). Crea en una transacción el negocio (`active`), su primer admin, tres niveles vacíos (Básico, Plata, Oro: $0 y sin beneficios) y el plan; un plan con prueba fija `trial_ends_at`. Responde 201 con `business_id`, `name`, `email`, `plan`, `plan_key` y `trial_ends_at`. Sin auto-login: el admin entra por `/auth/login`. 403 `registration_closed`, 429 `rate_limited`, 400 `turnstile_failed`, 422 `plan_invalid`, 409 `email_taken` |
-| POST | `/api/v1/chat/send` | admin | Chat de IA de solo lectura sobre el negocio del token (issue #73). Cuerpo: `messages` (historial de la pestaña, 1 a 20, `role` = `user` \| `assistant`, el último del usuario) y `session_id` opcional. Responde `reply` y `session_id`. 403 `plan_required` si el plan no incluye IA, 503 `ai_unavailable` si está apagado o el proveedor falla |
+| POST | `/api/v1/chat/send` | admin | Chat de IA de solo lectura sobre el negocio del token (issue #73). Cuerpo: `messages` (historial de la pestaña, 1 a 20, `role` = `user` \| `assistant`, el último del usuario) y `session_id` opcional. Responde `reply` y `session_id`. 403 `plan_required` si el plan no incluye IA, 429 `rate_limited` al pasar el tope por usuario y minuto o por negocio y día, 503 `ai_unavailable` si está apagado o el proveedor falla |
 
 **Respuesta de `/auth/me`** (`MeResponse`): los campos de `UserResponse` más `business`, el resumen del negocio que el frontend muestra en el encabezado del panel y de la caja. No incluye datos de uso ni de clientes.
 
@@ -585,7 +586,7 @@ Prefijo común: `/api/v1`. Documentación interactiva en `http://127.0.0.1:8000/
 | `card_link_not_found` | 404 | `/card/{token}` y `/google-wallet`: token desconocido, revocado, tarjeta vencida o cancelada, o negocio suspendido. Siempre el mismo cuerpo |
 | `business_not_found` | 404 | `/platform/business/{business_id}` y `/update`: el negocio no existe |
 | `wallet_unavailable` | 503 | `/card/{token}/google-wallet`: Google Wallet sin configurar en este entorno |
-| `rate_limited` | 429 | `/card/...` y `/public/logo/...`: más de `CARD_RATE_LIMIT_PER_MINUTE` peticiones por minuto desde la misma IP. `/registration/create`: más de `REGISTRATION_RATE_LIMIT_PER_HOUR` intentos por hora desde la misma IP. Siempre con `Retry-After` |
+| `rate_limited` | 429 | `/card/...` y `/public/logo/...`: más de `CARD_RATE_LIMIT_PER_MINUTE` peticiones por minuto desde la misma IP. `/registration/create`: más de `REGISTRATION_RATE_LIMIT_PER_HOUR` intentos por hora desde la misma IP. `/chat/send`: más de `AI_RATE_LIMIT_PER_MINUTE` mensajes por minuto del mismo usuario o de `AI_RATE_LIMIT_PER_DAY` por día del mismo negocio. Siempre con `Retry-After` |
 | `plan_invalid` | 422 | `/registration/create`: el plan no existe, no es público o es de pago sin prueba (se pide después y lo asigna la plataforma). `/platform/business/{business_id}/update`: el `plan_id` no existe. `/plan/update`: el plan no existe o es oculto |
 | `registration_closed` | 403 | `/registration/create` con `REGISTRATION_ENABLED` apagado |
 | `plan_change_closed` | 403 | `/plan/update` con `PLAN_SELF_SERVICE_ENABLED` apagado o con un plan oculto asignado (`can_change_plan = false`) |

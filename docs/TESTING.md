@@ -828,6 +828,7 @@ El proveedor es un servidor falso de `chat/completions` (`httpx.MockTransport`) 
 | `TestConversation` | Respuesta y `session_id` nuevo; la petición lleva URL, key, `x-opencode-session`, user agent, modelo, historial y las 4 herramientas; sin cabecera para otro proveedor; ida y vuelta de una herramienta (sin `photo_url`); tope de vueltas con `tool_choice: "none"` y 503; sin herramientas el backend manda los datos; nada se guarda entre turnos | ✅ |
 | `TestTools` | Solo las 4 herramientas de lectura; tarjeta desconocida, argumentos inválidos y herramienta desconocida son errores para el modelo, no 500; movimientos y niveles reales | ✅ |
 | `TestAccess` | Solo el admin (employee, manager y plataforma → 403 sin llamar al proveedor; sin sesión → 401); plan sin IA → 403 `plan_required`; cuerpo inválido → 422 (7 casos, incluido un mensaje `system` inyectado) | ✅ |
+| `TestUsageLimits` | Tope por minuto → 429 `rate_limited` con `Retry-After` y sin llamar al proveedor; el tope por minuto es de cada usuario; el tope diario lo comparten los admins del negocio; un negocio no gasta el cupo de otro; un 403 por permiso o plan no gasta cupo | ✅ |
 | `test_isolation_chat.py` | El modelo pide la tarjeta de otro negocio (aunque mande un `business_id`) → `customer_not_found` y el nombre nunca viaja; resumen, niveles y movimientos son solo del negocio del token | ✅ |
 
 ### 5.7 Aislamiento multi-negocio — `tests/api/test_isolation.py`
