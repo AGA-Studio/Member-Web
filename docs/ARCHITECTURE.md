@@ -114,7 +114,7 @@ flowchart TB
     API --> A2["auth_api.py — /auth"]
     API --> AL["logo_api.py — /logo"]
     API --> AB["business_api.py — /business"]
-    API --> AP["profile_api.py — /user/photo"]
+    API --> AP["profile_api.py — /user/photo y /user/password"]
     API --> AU["uploads.py — límite de 2 MB y códigos de error de las subidas"]
     API --> A3["user_api.py — /user"]
     API --> A4["tier_api.py — /tier"]
@@ -504,6 +504,7 @@ Prefijo común: `/api/v1`. Documentación interactiva en `http://127.0.0.1:8000/
 | PATCH | `/api/v1/business/update` | admin | Configuración del negocio del token (pantalla 13): `name` (2 a 120 caracteres; se quitan los espacios sobrantes) `validity_months` (entero de 1 a 60) y `primary_color` (`#rrggbb`), todos opcionales; ausente no cambia nada y `null` tampoco, salvo en `primary_color`, donde quita el color. Responde el mismo `business` de `/auth/me`. La vigencia nueva aplica a las tarjetas que se emitan o renueven después |
 | POST | `/api/v1/user/photo/update` | cualquier usuario activo | Sube o reemplaza **su propia** foto de perfil (`multipart/form-data`, campo `file`). Mismas reglas y errores que `/logo/update`. Devuelve el usuario con `photo_url` firmada |
 | POST | `/api/v1/user/photo/delete` | cualquier usuario activo | Quita su propia foto. Sin foto, responde 200 igual |
+| POST | `/api/v1/user/password/update` | cualquier usuario activo | Cambia **su propia** contraseña: `current_password` y `new_password` (8 a 128). Cierra sus sesiones en otros equipos y renueva la cookie de esta. Devuelve el usuario. 400 `current_password_invalid`; los fallos cuentan para el bloqueo del login y, al llegar al tope, 429 `login_locked` |
 | POST | `/api/v1/logo/update` | admin | Sube o reemplaza el logo del negocio del token (`multipart/form-data`, campo `file`). JPEG, PNG o WebP de hasta 2 MB; se guarda como WebP de 512 px sin metadatos y borra el anterior. Devuelve el negocio con `logo_url` firmada. 413 `image_too_large`, 422 `image_invalid`, 503 `storage_unavailable` |
 | POST | `/api/v1/logo/delete` | admin | Quita el logo y borra el archivo. Repetirlo no cambia nada |
 | GET | `/api/v1/user/list` | admin | Usuarios de su negocio |
@@ -572,7 +573,7 @@ Prefijo común: `/api/v1`. Documentación interactiva en `http://127.0.0.1:8000/
 | `code` | HTTP | Dónde se lanza |
 |--------|------|----------------|
 | `invalid_credentials` | 401 | `POST /api/v1/auth/login`: email o contraseña incorrectos |
-| `login_locked` | 429 | `POST /api/v1/auth/login`: email bloqueado por intentos (con `Retry-After`) |
+| `login_locked` | 429 | `POST /api/v1/auth/login` y `/user/password/update`: email bloqueado por intentos (con `Retry-After`) |
 | `user_inactive` | 403 | `ensure_user_can_access`: usuario desactivado (login y cada petición) |
 | `business_suspended` | 403 | `ensure_user_can_access`: negocio suspendido (login y cada petición) |
 | `not_authenticated` | 401 | `get_token_data` / `get_current_user`: sin sesión, token inválido, vencido o revocado |
@@ -596,6 +597,7 @@ Prefijo común: `/api/v1`. Documentación interactiva en `http://127.0.0.1:8000/
 | `plan_unchanged` | 409 | `/plan/update`: el plan pedido ya es el contratado y no hay prueba que terminar |
 | `limit_reached` | 409 | `/customer/create`, `/user/create` y `/user/{user_id}/update` al reactivar: el plan efectivo ya no admite otro cliente o usuario |
 | `plan_required` | 403 | Subir imágenes, `/movement/export` o `/chat/send` con un plan que no incluye esa función |
+| `current_password_invalid` | 400 | `/user/password/update`: la contraseña actual no coincide. Es 400 y no 401 para que el frontend no cierre la sesión; cuenta como intento fallido del login |
 | `ai_unavailable` | 503 | `/chat/send`: `AI_ENABLED` apagado, sin modelo o key, o el proveedor no respondió bien en `AI_TIMEOUT_SECONDS` |
 | `turnstile_failed` | 400 | `POST /api/v1/auth/login` y `POST /api/v1/registration/create` con `TURNSTILE_ENABLED`: falta `X-Turnstile-Token`, Cloudflare lo rechaza, es de otro hostname o `siteverify` no respondió en 5 s. `detail` también es `turnstile_failed`, como fija el contrato de la wiki |
 
@@ -881,6 +883,8 @@ sequenceDiagram
 Un JWT no se puede "borrar": sigue siendo válido hasta su `exp`. Por eso cada token lleva un `jti` único y el logout lo guarda en `revoked_tokens`. Solo se cierra **esa** sesión; si el usuario entró desde otro equipo, esa otra sesión sigue abierta. Los tokens emitidos antes de este cambio no tienen `jti` y se rechazan: hay que volver a iniciar sesión una vez.
 
 **Cambio de contraseña.** Cerrar todas las sesiones de un usuario no cabe en `revoked_tokens`, que guarda un `jti` por token. Por eso cada token lleva `iat` (hora de emisión, con fracción de segundo) y `users.password_changed_at` guarda el último cambio. `PATCH /user/{user_id}/update` con `password` lo actualiza, y `get_current_user` responde 401 a todo token emitido antes (`core/security.py`, `token_predates_password_change`). Un token sin `iat`, anterior a esta regla, solo vale mientras la contraseña no haya cambiado. Si el admin cambia **su propia** contraseña, la misma respuesta le renueva la cookie (`start_session`) para que no lo saque del panel; sus otras sesiones sí se cierran.
+
+Cualquier usuario cambia la suya con `POST /user/password/update` (`profile_api.py`, sin id en la ruta). Pide la contraseña actual, para que una sesión abierta en la caja no baste para quedarse con la cuenta; los fallos usan el mismo contador por email que el login (H4). Hash y fecha del cambio salen de `auth_service.set_password`, que también usa `/user/{user_id}/update`.
 
 ## 6. Petición autenticada y aislamiento entre negocios
 
