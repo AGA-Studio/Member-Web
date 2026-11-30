@@ -3,11 +3,19 @@
 Every operation is scoped to the token's business (`BusinessId`).
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
-from api.v1.dependencies import BusinessId, CurrentUser, SessionDep, require_permission
+from api.v1.dependencies import (
+    BusinessId,
+    CurrentUser,
+    SessionDep,
+    require_permission,
+    start_session,
+)
 from core.errors import ApiError, ErrorCode
 from core.permissions import Permission
 from core.security import hash_password
@@ -90,10 +98,13 @@ def get_user(user_id: int, session: SessionDep, business_id: BusinessId) -> User
 def update_user(
     user_id: int,
     data: UserUpdate,
+    response: Response,
     session: SessionDep,
     business_id: BusinessId,
     current_user: CurrentUser,
 ) -> User:
+    """A new password closes every open session of that user. When the admin
+    changes their own, this request's cookie is renewed so they stay logged in."""
     user = _get_business_user(session, user_id, business_id)
     changes = data.model_dump(exclude_unset=True)
     # An admin locking themselves out could leave the business without an admin.
@@ -109,8 +120,13 @@ def update_user(
         changes["email"] = changes["email"].lower()
         if changes["email"] != user.email:
             _ensure_email_available(session, changes["email"])
-    if "password" in changes:
+    password_changed = "password" in changes
+    if password_changed:
         user.hashed_password = hash_password(changes.pop("password"))
+        user.password_changed_at = datetime.now(UTC)
     for field, value in changes.items():
         setattr(user, field, value)
-    return _save(session, user)
+    saved = _save(session, user)
+    if password_changed and saved.id == current_user.id:
+        start_session(response, saved)
+    return saved

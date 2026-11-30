@@ -3,14 +3,18 @@
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlmodel import Session
 
 from core.config import settings
 from core.errors import ApiError, ErrorCode
 from core.permissions import Permission, has_permission
-from core.security import decode_access_token
+from core.security import (
+    create_access_token,
+    decode_access_token,
+    token_predates_password_change,
+)
 from db import rls
 from db.database import get_session
 from models.business_model import Business, BusinessStatus
@@ -52,6 +56,7 @@ def get_token_data(
             role=payload["role"],
             business_id=payload.get("business_id"),
             jti=payload["jti"],
+            issued_at=payload.get("iat"),
         )
     except jwt.InvalidTokenError, KeyError, ValueError:
         raise _credentials_error from None
@@ -67,7 +72,24 @@ def get_current_user(
     user = session.get(User, token_data.user_id)
     if user is None:
         raise _credentials_error
+    # Changing the password closes every session opened with the old one.
+    if token_predates_password_change(token_data.issued_at, user.password_changed_at):
+        raise _credentials_error
     return user
+
+
+def start_session(response: Response, user: User) -> str:
+    """Issue a token for `user` and set it in the httpOnly session cookie."""
+    token = create_access_token(user_id=user.id, role=user.role, business_id=user.business_id)
+    response.set_cookie(
+        key=settings.cookie_name,
+        value=token,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        max_age=settings.access_token_expire_minutes * 60,
+    )
+    return token
 
 
 def ensure_user_can_access(session: Session, user: User) -> None:

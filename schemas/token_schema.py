@@ -17,3 +17,5 @@ class TokenData(BaseModel):
     role: Role
     business_id: int | None
     jti: str
+    # Unix time with fraction; None in tokens issued before it was added.
+    issued_at: float | None = None
