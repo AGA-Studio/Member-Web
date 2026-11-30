@@ -489,6 +489,18 @@ H4: 5 intentos fallidos por email, después 429 durante 15 minutos. Las pruebas 
 | `test_unknown_email_behaves_the_same` | Un email inexistente recibe los mismos 401 y 429: no se revela qué emails existen | ✅ |
 | `test_limit_is_configurable` | Con `login_max_attempts=2`, el tercer intento → 429 | ✅ |
 
+### 5.5b2 Sesiones al cambiar la contraseña — `tests/api/test_password_sessions.py`
+
+Punto 2.4 de la página de pendientes del backend en la wiki: una contraseña nueva cierra las sesiones abiertas con la anterior.
+
+| Prueba | Verifica | Resultado |
+|--------|----------|-----------|
+| `TestOtherUser` | El token que tenía el empleado → 401 `not_authenticated` después de que el admin le cambia la contraseña; un login con la nueva funciona; cambiar solo el nombre no cierra sesiones; las sesiones de otros usuarios (del mismo negocio y de otro) siguen abiertas | ✅ |
+| `TestOwnPassword` | El admin que cambia la suya recibe cookie nueva y sigue dentro; su sesión en otro equipo → 401; sin contraseña no hay cookie nueva | ✅ |
+| `TestTokensFromBeforeTheDeploy` | Un token sin `iat` sigue valiendo mientras la contraseña no cambie, y deja de valer cuando cambia | ✅ |
+| `test_the_change_date_is_never_exposed` | `password_changed_at` no aparece en `/user/{user_id}/update` ni en `/auth/me` | ✅ |
+| `TestComparison` | `token_predates_password_change`: sin cambio, antes, igual y después, fecha sin zona (SQLite) y token sin `iat` | ✅ |
+
 ### 5.5c Servicio de autenticación — `tests/unit/test_auth_service.py`
 
 | Prueba | Verifica | Resultado |

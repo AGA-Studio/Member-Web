@@ -187,6 +187,7 @@ erDiagram
         enum role "platform | admin | manager | employee"
         bool is_active
         string photo_url "nullable; clave del bucket"
+        datetime password_changed_at "nullable; tokens anteriores ya no valen"
         datetime created_at
     }
 
@@ -508,7 +509,7 @@ Prefijo común: `/api/v1`. Documentación interactiva en `http://127.0.0.1:8000/
 | GET | `/api/v1/user/list` | admin | Usuarios de su negocio |
 | POST | `/api/v1/user/create` | admin | Crea un admin, manager o employee en su negocio |
 | GET | `/api/v1/user/{user_id}` | admin | Detalle de un usuario de su negocio |
-| PATCH | `/api/v1/user/{user_id}/update` | admin | Edita nombre, email, contraseña o `is_active`. Un admin no puede desactivarse a sí mismo (400) |
+| PATCH | `/api/v1/user/{user_id}/update` | admin | Edita nombre, email, contraseña o `is_active`. Un admin no puede desactivarse a sí mismo (400). Una contraseña nueva cierra todas las sesiones abiertas de ese usuario; si es la del propio admin, la respuesta le renueva la cookie |
 | GET | `/api/v1/tier/list` | admin, manager, employee | Niveles de su negocio, sin paginar, del más barato al más caro (`price_cents`), con `customers_count` |
 | PATCH | `/api/v1/tier/{tier_id}/update` | admin | Edita `name`, `finish`, `price_cents`, `discount_percent`, `points_per_ten`, `cashback_percent` (todos opcionales). Fuera de rango → 422 `tier_invalid` |
 | GET | `/api/v1/customer/list` | admin, manager | Clientes paginados por `full_name`. Filtros `q` (nombre, email o código), `level_id`, `status` (`active` \| `expiring` \| `expired` \| `cancelled`), `page`, `page_size` (8 por defecto, máx. 500). Una página que no existe devuelve la última |
@@ -879,6 +880,8 @@ sequenceDiagram
 
 Un JWT no se puede "borrar": sigue siendo válido hasta su `exp`. Por eso cada token lleva un `jti` único y el logout lo guarda en `revoked_tokens`. Solo se cierra **esa** sesión; si el usuario entró desde otro equipo, esa otra sesión sigue abierta. Los tokens emitidos antes de este cambio no tienen `jti` y se rechazan: hay que volver a iniciar sesión una vez.
 
+**Cambio de contraseña.** Cerrar todas las sesiones de un usuario no cabe en `revoked_tokens`, que guarda un `jti` por token. Por eso cada token lleva `iat` (hora de emisión, con fracción de segundo) y `users.password_changed_at` guarda el último cambio. `PATCH /user/{user_id}/update` con `password` lo actualiza, y `get_current_user` responde 401 a todo token emitido antes (`core/security.py`, `token_predates_password_change`). Un token sin `iat`, anterior a esta regla, solo vale mientras la contraseña no haya cambiado. Si el admin cambia **su propia** contraseña, la misma respuesta le renueva la cookie (`start_session`) para que no lo saque del panel; sus otras sesiones sí se cierran.
+
 ## 6. Petición autenticada y aislamiento entre negocios
 
 Toda ruta protegida pasa por las dependencias de `api/v1/dependencies.py`. Si el recurso pertenece a otro negocio se responde **404**, igual que si no existiera, para no revelar que existe.
@@ -898,6 +901,9 @@ sequenceDiagram
         DEP-->>C: 401
     end
     DEP->>DB: get_current_user: SELECT user por id
+    alt token emitido antes de password_changed_at
+        DEP-->>C: 401
+    end
     DEP->>DB: get_current_active_user: is_active y estado del negocio
     alt usuario inactivo o negocio suspendido
         DEP-->>C: 403
@@ -921,7 +927,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     RT["get_request_token<br/>cookie o Bearer"] --> T
-    T["get_token_data<br/>JWT → TokenData<br/>401 si el jti está revocado"] --> CU["get_current_user<br/>User desde la BD"]
+    T["get_token_data<br/>JWT → TokenData<br/>401 si el jti está revocado"] --> CU["get_current_user<br/>User desde la BD<br/>401 si el token es anterior<br/>al cambio de contraseña"]
     CU --> CA["get_current_active_user<br/>= CurrentUser<br/>ensure_user_can_access:<br/>403 si inactivo o negocio suspendido"]
     CA --> RR["require_permission(...)<br/>403 si el rol no tiene el permiso"]
     CA --> BI["get_business_id<br/>= BusinessId<br/>activa RLS en la sesión"]
