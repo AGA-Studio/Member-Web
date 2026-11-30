@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from models.user_model import Role
 from schemas.business_schema import BusinessSummaryResponse
+from schemas.plan_schema import SessionPlanResponse
 from schemas.validators import PersonName
 from services import storage_service
 
@@ -49,10 +50,12 @@ class UserResponse(BaseModel):
 class MeResponse(UserResponse):
     """`GET /auth/me`: the session user plus their business, for the frontend header.
 
-    `business` is null for the platform owner, who has no business.
+    `business` and `plan` are null for the platform owner, who has no business.
     """
 
     business: BusinessSummaryResponse | None
+    # What the business's plan includes, so every role sees the locks (issue #101).
+    plan: SessionPlanResponse | None = None
     # What this role may do (`core/permissions.py`), so the frontend shows or
     # hides by permission instead of comparing role names.
     permissions: list[str] = []

@@ -38,6 +38,22 @@ class PlanUsageResponse(BaseModel):
     users: UsageItemResponse
 
 
+class SessionPlanResponse(BaseModel):
+    """What the plan of the session's business includes, for `/auth/me` (issue #101).
+
+    Every role sees it, so the frontend locks what the plan leaves out before
+    anyone tries. No prices or billing: that is `/plan/summary`, admin only.
+    `history_days` and a `limit` in `null` are unlimited. The API still answers
+    403 `plan_required` and 409 `limit_reached`: this is only a preview.
+    """
+
+    images_enabled: bool
+    exports_enabled: bool
+    ai_enabled: bool
+    history_days: int | None
+    usage: PlanUsageResponse
+
+
 class PlanSummaryResponse(BaseModel):
     """The plan a business has right now and how much of it it uses.
 
