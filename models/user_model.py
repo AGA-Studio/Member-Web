@@ -35,4 +35,7 @@ class User(SQLModel, table=True):
     is_active: bool = Field(default=True)
     # Storage key of the profile photo (never a URL); each user changes their own.
     photo_url: str | None = Field(default=None, max_length=500)
+    # Last password change. Tokens issued before it no longer open a session;
+    # null = never changed since the account was created.
+    password_changed_at: datetime | None = Field(default=None)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
