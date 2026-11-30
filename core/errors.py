@@ -45,6 +45,7 @@ class ErrorCode(StrEnum):
     PLAN_CHANGE_CLOSED = "plan_change_closed"
     PLAN_UNCHANGED = "plan_unchanged"
     AI_UNAVAILABLE = "ai_unavailable"
+    CURRENT_PASSWORD_INVALID = "current_password_invalid"
 
 
 class ApiError(HTTPException):
