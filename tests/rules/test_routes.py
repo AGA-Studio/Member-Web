@@ -41,9 +41,18 @@ ALLOWED_ACTIONS = {
 # `payment` (section 9): the membership payments of a customer.
 # `photo`: the customer's photo and the user's own profile photo (wiki, "Imágenes:
 # lo que falta en el backend").
+# `password`: the session user's own password (`/user/password/update`).
 # `logo` (public): the business logo as the square PNG the Wallet pass and the
 # card email load (`services/logo_service.pass_logo_url`).
-SUB_RESOURCES = {"business", "card-link", "google-wallet", "logo", "payment", "photo"}
+SUB_RESOURCES = {
+    "business",
+    "card-link",
+    "google-wallet",
+    "logo",
+    "password",
+    "payment",
+    "photo",
+}
 
 # Public assets carry their format in the URL (`/public/logo/1.png`): Google
 # Wallet and email clients like an extension, and the content type is what the
