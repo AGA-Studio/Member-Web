@@ -148,6 +148,21 @@ gh api repos/actions/checkout/releases/latest --jq .tag_name
 
 El runner no instala Python aparte: `setup-uv` lo baja con `uv` y cachea `uv.lock`, así que un run repetido tarda segundos en el paso de dependencias.
 
+### Dependabot
+
+`.github/dependabot.yml` revisa cada lunes y abre PRs contra `main`:
+
+| Qué | De dónde | Cómo llega |
+|-----|----------|------------|
+| Paquetes de Python | `pyproject.toml` y `uv.lock` | Menores y parches juntos en un PR (`python-menores`); cada salto mayor en el suyo. Máximo 5 abiertos |
+| Actions | `ci.yml`, `image.yml`, `review.yml` | Todas en un PR (`actions`) |
+
+- Los commits salen como `chore: bump …`.
+- **Nada se mergea solo.** Un PR de Dependabot corre el mismo CI que cualquier otro y lo mergea una persona del equipo: mergear a `main` despliega.
+- Python, la imagen `python:3.14-slim` y la versión de uv de `setup-uv` y del `Dockerfile` no están en Dependabot: se suben a mano con la tabla de arriba, porque tocan varios archivos a la vez.
+- GitHub no le pasa secretos a los PRs de Dependabot, así que el revisor automático (sección 11) no tiene `OPENCODE_API_KEY` y sale sin revisar.
+- Las **alertas de seguridad** (*Dependabot alerts* y *security updates*) son otra cosa: se encienden en *Settings → Code security* del repositorio y solo puede hacerlo quien lo administra.
+
 ---
 
 ## 7. Cómo cambiar el workflow
@@ -173,7 +188,6 @@ Reglas:
 
 | Falta | Por qué importa | Dónde va |
 |-------|-----------------|----------|
-| `dependabot.yml` | Las actions se actualizan a mano | `.github/dependabot.yml` |
 | `docker compose up` desde cero | Es un criterio del MVP (≤ 3 min) | Job aparte, ahora que existe el `Dockerfile` |
 | Pruebas de RLS | Se escribirán con las políticas, en su migración | Job `test (postgres)` |
 | Entorno de demo separado | Se evaluó y se descartó el 13 nov 2026: la demo **es** producción (un dominio, una base, un seed) y una segunda app duplicaría base y migraciones | Solo si el MVP pasa a tener tráfico real; hoy el rollback se hace con los tags `sha-<7>` |
