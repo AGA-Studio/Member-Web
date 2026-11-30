@@ -13,11 +13,12 @@ from api.v1.dependencies import (
     SessionDep,
     ensure_user_can_access,
     get_request_token,
+    start_session,
 )
 from core.config import settings
 from core.errors import ApiError, ErrorCode
 from core.permissions import permissions_of
-from core.security import create_access_token, decode_access_token, verify_password
+from core.security import decode_access_token, verify_password
 from models.business_model import Business
 from models.user_model import User
 from schemas.token_schema import Token
@@ -81,16 +82,7 @@ def login(
     clear_failed_logins(session, email)
     ensure_user_can_access(session, user)
 
-    token = create_access_token(user_id=user.id, role=user.role, business_id=user.business_id)
-    response.set_cookie(
-        key=settings.cookie_name,
-        value=token,
-        httponly=True,
-        secure=settings.cookie_secure,
-        samesite="lax",
-        max_age=settings.access_token_expire_minutes * 60,
-    )
-    return Token(access_token=token)
+    return Token(access_token=start_session(response, user))
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
