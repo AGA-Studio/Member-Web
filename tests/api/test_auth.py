@@ -194,6 +194,7 @@ class TestCurrentUser:
             "created_at",
             "photo_url",
             "business",
+            "plan",
             "permissions",
         }
 
