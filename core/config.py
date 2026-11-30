@@ -4,10 +4,14 @@ from functools import lru_cache
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 SQLITE_FALLBACK_URL = "sqlite:///memberplus.db"
+# Production refuses a shorter key: `docs/DEPLOY.md` asks for 64 random characters.
+MIN_PRODUCTION_SECRET_KEY_LENGTH = 32
+# Keys published in the repo (.env.example, docs): never valid in production.
+EXAMPLE_SECRET_KEYS = frozenset({"change-this-key"})
 
 
 class Settings(BaseSettings):
@@ -111,6 +115,28 @@ class Settings(BaseSettings):
     ai_tools_enabled: bool = True
     ai_timeout_seconds: float = Field(default=20, gt=0, le=120)
     ai_max_rounds: int = Field(default=3, ge=1, le=10)
+
+    @model_validator(mode="after")
+    def _refuse_development_values_in_production(self) -> Settings:
+        """With ENVIRONMENT=production the API does not start on development values.
+
+        A failed start is loud and says what is missing; a weak signing key or
+        a cookie sent over plain HTTP would be silent.
+        """
+        if self.environment != "production":
+            return self
+        problems = []
+        if self.secret_key in EXAMPLE_SECRET_KEYS:
+            problems.append("SECRET_KEY is the example value from the repository")
+        elif len(self.secret_key) < MIN_PRODUCTION_SECRET_KEY_LENGTH:
+            problems.append(
+                f"SECRET_KEY has fewer than {MIN_PRODUCTION_SECRET_KEY_LENGTH} characters"
+            )
+        if not self.cookie_secure:
+            problems.append("COOKIE_SECURE must be true")
+        if problems:
+            raise ValueError("Refusing to start in production: " + "; ".join(problems))
+        return self
 
     @field_validator("cors_origins", "google_wallet_origins", mode="before")
     @classmethod
