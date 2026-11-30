@@ -409,6 +409,7 @@ sequenceDiagram
     participant R as registration_api
     participant S as registration_service
     participant DB as PostgreSQL
+    participant A as auth_api
     W->>R: POST /registration/create (+ X-Turnstile-Token)
     R->>R: REGISTRATION_ENABLED, límite por IP, Turnstile
     R->>S: register(datos)
@@ -421,7 +422,8 @@ sequenceDiagram
     else
         R-->>W: 201
     end
-    W->>W: /login?correo=... (sin auto-login)
+    W->>A: POST /auth/login (mismo correo y contraseña)
+    A-->>W: cookie de sesión → panel
 ```
 
 - Corre como dueño de las tablas, sin `rls.activate()`, igual que el login: el negocio no existe hasta el `COMMIT`. El aislamiento entra cuando el admin nuevo inicia sesión.
@@ -497,7 +499,7 @@ Prefijo común: `/api/v1`. Documentación interactiva en `http://127.0.0.1:8000/
 | GET | `/health` | — | Estado de la API |
 | POST | `/api/v1/auth/login` | — | Login con email y contraseña; deja cookie y devuelve el token. Tras 5 intentos fallidos por email responde 429 durante 15 min. Con `TURNSTILE_ENABLED` exige la cabecera `X-Turnstile-Token` (400 `turnstile_failed`) |
 | POST | `/api/v1/auth/logout` | — | Revoca el token de esta sesión (cookie o Bearer) y borra la cookie. Las demás sesiones del usuario siguen abiertas |
-| GET | `/api/v1/auth/me` | cualquier usuario activo | Usuario de la sesión, con su `photo_url` firmada, y su negocio (`business`: `id`, `name`, `logo_url`, `status`, `validity_months`, `primary_color`, `primary_foreground`; `null` para `platform`) |
+| GET | `/api/v1/auth/me` | cualquier usuario activo | Usuario de la sesión, con su `photo_url` firmada, y su negocio (`business`: `id`, `name`, `logo_url`, `status`, `validity_months`, `primary_color`, `primary_foreground`; `null` para `platform`) y lo que incluye su plan (`plan`, issue #101; `null` para `platform`) |
 | PATCH | `/api/v1/business/update` | admin | Configuración del negocio del token (pantalla 13): `name` (2 a 120 caracteres; se quitan los espacios sobrantes) `validity_months` (entero de 1 a 60) y `primary_color` (`#rrggbb`), todos opcionales; ausente no cambia nada y `null` tampoco, salvo en `primary_color`, donde quita el color. Responde el mismo `business` de `/auth/me`. La vigencia nueva aplica a las tarjetas que se emitan o renueven después |
 | POST | `/api/v1/user/photo/update` | cualquier usuario activo | Sube o reemplaza **su propia** foto de perfil (`multipart/form-data`, campo `file`). Mismas reglas y errores que `/logo/update`. Devuelve el usuario con `photo_url` firmada |
 | POST | `/api/v1/user/photo/delete` | cualquier usuario activo | Quita su propia foto. Sin foto, responde 200 igual |
@@ -537,10 +539,10 @@ Prefijo común: `/api/v1`. Documentación interactiva en `http://127.0.0.1:8000/
 | GET | `/api/v1/plan/list` | — (público) | Catálogo de planes que se ofrecen (`is_public`), del más barato al más caro: `key`, `name`, `price_cents`, límites (`max_customers`, `max_users`, `max_devices`, `history_days`; `null` = sin límite), capacidades (`images_enabled`, `exports_enabled`, `ai_enabled`, `ai_messages_month`), `trial_days` e `is_default`. Igual para todos; no trae datos de ningún negocio |
 | GET | `/api/v1/plan/summary` | admin | Plan del negocio de la sesión: `plan` (el efectivo, con la forma de `/plan/list`), `assigned_plan_key` (el guardado; difiere si la prueba venció), `trial_ends_at`, `trial_active`, `unit_price_cents`, `usage` (`customers` y `users`, cada uno con `used` y `limit`; `null` = sin límite) y `can_change_plan` (el admin puede cambiarlo desde el panel) |
 | PATCH | `/api/v1/plan/update` | admin | El admin cambia el plan de su negocio (pago simulado en el frontend). Cuerpo `plan_id`. Responde lo mismo que `/plan/summary`. Termina la prueba en curso y fija `unit_price_cents` al precio del plan. 403 `plan_change_closed` (interruptor `PLAN_SELF_SERVICE_ENABLED` apagado o plan oculto), 422 `plan_invalid` (inexistente u oculto), 409 `plan_unchanged` (ya es el plan contratado, sin prueba) |
-| POST | `/api/v1/registration/create` | — (público) | Alta de negocio (issue #69): `business_name`, `admin_name`, `email`, `password` y `plan_id` opcional (sin él, el plan por defecto). Crea en una transacción el negocio (`active`), su primer admin, tres niveles vacíos (Básico, Plata, Oro: $0 y sin beneficios) y el plan; un plan con prueba fija `trial_ends_at`. Responde 201 con `business_id`, `name`, `email`, `plan`, `plan_key` y `trial_ends_at`. Sin auto-login: el admin entra por `/auth/login`. 403 `registration_closed`, 429 `rate_limited`, 400 `turnstile_failed`, 422 `plan_invalid`, 409 `email_taken` |
+| POST | `/api/v1/registration/create` | — (público) | Alta de negocio (issue #69): `business_name`, `admin_name`, `email`, `password` y `plan_id` opcional (sin él, el plan por defecto). Crea en una transacción el negocio (`active`), su primer admin, tres niveles vacíos (Básico, Plata, Oro: $0 y sin beneficios) y el plan; un plan con prueba fija `trial_ends_at`. Responde 201 con `business_id`, `name`, `email`, `plan`, `plan_key` y `trial_ends_at`. No emite sesión: en cuanto recibe el 201, el frontend inicia sesión solo con `/auth/login` y los mismos datos, así Turnstile, el bloqueo H4 y la cookie siguen un solo camino. 403 `registration_closed`, 429 `rate_limited`, 400 `turnstile_failed`, 422 `plan_invalid`, 409 `email_taken` |
 | POST | `/api/v1/chat/send` | admin | Chat de IA de solo lectura sobre el negocio del token (issue #73). Cuerpo: `messages` (historial de la pestaña, 1 a 20, `role` = `user` \| `assistant`, el último del usuario) y `session_id` opcional. Responde `reply` y `session_id`. 403 `plan_required` si el plan no incluye IA, 429 `rate_limited` al pasar el tope por usuario y minuto o por negocio y día, 503 `ai_unavailable` si está apagado o el proveedor falla |
 
-**Respuesta de `/auth/me`** (`MeResponse`): los campos de `UserResponse` más `business`, el resumen del negocio que el frontend muestra en el encabezado del panel y de la caja. No incluye datos de uso ni de clientes.
+**Respuesta de `/auth/me`** (`MeResponse`): los campos de `UserResponse` más `business`, el resumen del negocio que el frontend muestra en el encabezado del panel y de la caja, y `plan` (`SessionPlanResponse`, issue #101): lo que incluye el plan efectivo del negocio (`images_enabled`, `exports_enabled`, `ai_enabled`, `history_days`) y su `usage` (`customers` y `users`, cada uno con `used` y `limit`; `null` = sin límite), los mismos valores que `/plan/summary`. Lo ven todos los roles para que el frontend muestre los candados antes de intentar; no lleva precios ni datos de cobro, que siguen solo en `/plan/summary` (admin). El API sigue respondiendo 403 `plan_required` y 409 `limit_reached`: es solo un aviso. No incluye datos de clientes.
 
 ```json
 {

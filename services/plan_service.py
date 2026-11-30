@@ -29,6 +29,7 @@ from schemas.plan_schema import (
     PlanResponse,
     PlanSummaryResponse,
     PlanUsageResponse,
+    SessionPlanResponse,
     UsageItemResponse,
 )
 
@@ -251,7 +252,6 @@ def summary(session: Session, business_id: int) -> PlanSummaryResponse:
     business = session.get(Business, business_id)
     plan = effective_plan(session, business)
     assigned = session.get(Plan, business.plan_id) if business.plan_id is not None else None
-    used = usage(session, business.id)
     return PlanSummaryResponse(
         plan=PlanResponse.model_validate(plan),
         assigned_plan_key=assigned.key if assigned else None,
@@ -259,14 +259,29 @@ def summary(session: Session, business_id: int) -> PlanSummaryResponse:
         trial_active=trial_active(business),
         unit_price_cents=business.unit_price_cents,
         can_change_plan=can_change_plan(session, business),
-        usage=PlanUsageResponse(
-            customers=UsageItemResponse(
-                used=used[Capacity.CUSTOMERS], limit=limit_of(plan, Capacity.CUSTOMERS)
-            ),
-            users=UsageItemResponse(
-                used=used[Capacity.USERS], limit=limit_of(plan, Capacity.USERS)
-            ),
+        usage=_usage_response(session, plan, business.id),
+    )
+
+
+def _usage_response(session: Session, plan: Plan, business_id: int) -> PlanUsageResponse:
+    used = usage(session, business_id)
+    return PlanUsageResponse(
+        customers=UsageItemResponse(
+            used=used[Capacity.CUSTOMERS], limit=limit_of(plan, Capacity.CUSTOMERS)
         ),
+        users=UsageItemResponse(used=used[Capacity.USERS], limit=limit_of(plan, Capacity.USERS)),
+    )
+
+
+def session_plan(session: Session, business: Business) -> SessionPlanResponse:
+    """What the effective plan includes, for `/auth/me` (every role, no prices)."""
+    plan = effective_plan(session, business)
+    return SessionPlanResponse(
+        images_enabled=plan.images_enabled,
+        exports_enabled=plan.exports_enabled,
+        ai_enabled=plan.ai_enabled,
+        history_days=plan.history_days,
+        usage=_usage_response(session, plan, business.id),
     )
 
 

@@ -87,3 +87,42 @@ def test_turnstile_hostname_comes_from_the_frontend_url() -> None:
 def test_turnstile_allowed_hosts_is_empty_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("TURNSTILE_ALLOWED_HOSTS", raising=False)
     assert make_settings(secret_key="k").turnstile_allowed_hosts == ""
+
+
+class TestProductionGuard:
+    """Wiki "Backend: pendientes" 2.3: production never starts on development values."""
+
+    STRONG_KEY = "x" * 64
+
+    def test_development_accepts_any_key_and_plain_cookie(self) -> None:
+        settings = make_settings(secret_key="change-this-key", cookie_secure=False)
+        assert settings.environment == "development"
+
+    def test_production_with_strong_key_and_secure_cookie_starts(self) -> None:
+        settings = make_settings(
+            environment="production", secret_key=self.STRONG_KEY, cookie_secure=True
+        )
+        assert settings.environment == "production"
+
+    def test_production_refuses_the_example_key(self) -> None:
+        with pytest.raises(ValidationError, match="example value"):
+            make_settings(
+                environment="production", secret_key="change-this-key", cookie_secure=True
+            )
+
+    def test_production_refuses_a_short_key(self) -> None:
+        with pytest.raises(ValidationError, match="fewer than 32"):
+            make_settings(environment="production", secret_key="x" * 31, cookie_secure=True)
+
+    def test_production_accepts_exactly_32_characters(self) -> None:
+        make_settings(environment="production", secret_key="x" * 32, cookie_secure=True)
+
+    def test_production_refuses_an_insecure_cookie(self) -> None:
+        with pytest.raises(ValidationError, match="COOKIE_SECURE"):
+            make_settings(environment="production", secret_key=self.STRONG_KEY, cookie_secure=False)
+
+    def test_reports_every_problem_at_once(self) -> None:
+        with pytest.raises(ValidationError) as error:
+            make_settings(environment="production", secret_key="short", cookie_secure=False)
+        message = str(error.value)
+        assert "SECRET_KEY" in message and "COOKIE_SECURE" in message

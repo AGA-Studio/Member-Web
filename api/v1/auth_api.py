@@ -22,7 +22,7 @@ from models.business_model import Business
 from models.user_model import User
 from schemas.token_schema import Token
 from schemas.user_schema import MeResponse, UserResponse
-from services import logo_service
+from services import logo_service, plan_service
 from services.auth_service import (
     clear_failed_logins,
     login_retry_after,
@@ -121,5 +121,6 @@ def me(session: SessionDep, user: CurrentUser) -> MeResponse:
     return MeResponse(
         **UserResponse.model_validate(user).model_dump(),
         business=logo_service.business_summary(business) if business else None,
+        plan=plan_service.session_plan(session, business) if business else None,
         permissions=permissions_of(user.role),
     )
