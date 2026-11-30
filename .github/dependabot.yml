@@ -1,0 +1,39 @@
+# Dependabot: actualizaciones semanales de dependencias (punto 2.6 de la página
+# de pendientes del backend en la wiki). Guía en docs/CI.md, sección 6.
+#
+# Python y la imagen base (python:3.14-slim) no van aquí: subir de versión
+# toca requires-python, el CI y el Dockerfile a la vez, y se hace a mano.
+#
+# Cada PR de Dependabot pasa por el mismo CI que cualquier otro y se mergea a
+# mano: mergear a `main` despliega, así que ninguno entra solo.
+version: 2
+updates:
+  # Paquetes de Python: pyproject.toml + uv.lock.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Tijuana
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+    groups:
+      # Menores y parches en un solo PR por semana; un salto mayor llega aparte
+      # porque puede romper la API de la librería.
+      python-menores:
+        update-types: [minor, patch]
+
+  # Actions de los workflows (ci.yml, image.yml, review.yml).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Tijuana
+    commit-message:
+      prefix: chore
+    groups:
+      actions:
+        patterns: ["*"]
+
