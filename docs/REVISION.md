@@ -4,10 +4,12 @@ Lo que un cambio no puede romper, en una página.
 
 Este archivo lo lee `scripts/review_pr.py`, que comenta los PRs automáticamente. **No es la fuente de verdad**: la wiki manda (`wiki.neyzt.org`, colección `9no`) y este archivo es su resumen para revisar. Si aquí dice una cosa y la wiki otra, gana la wiki y esto se corrige.
 
-> Última sincronización con la wiki: **18 de noviembre de 2026**.
-> Fuentes: *Decisiones por validar*, *MVP*, *Requisitos de referencia*, más `AGENTS.md` y `docs/ARCHITECTURE.md` de este repositorio.
+> Última sincronización con la wiki: **1 de diciembre de 2026**.
+> Fuentes: *Decisiones por validar*, *MVP*, *Registro de negocios: decisión*, *Requisitos de referencia*, más `AGENTS.md` y `docs/ARCHITECTURE.md` de este repositorio.
 >
-> Cambio de la wiki de ese día que este archivo refleja: «Backend: imágenes» ganó la casilla *¿Cómo llega el logo del negocio al pase de Google Wallet y al correo de la tarjeta?* —el logo se sirve por `GET /api/v1/public/logo/{business_id}.png` como PNG cuadrado, **única excepción** a «bucket privado con URLs firmadas»— y quedó cerrada la marca del pase: `issuerName` = «Member+» y `programName` = nombre del negocio. La casilla se corrigió **primero en la wiki**, con su viñeta fechada, y solo después esta tabla y `docs/ARCHITECTURE.md`, `docs/STORAGE.md` y `docs/TESTING.md`.
+> Cambio de la wiki de ese día que este archivo refleja: **el alta pública de negocios se encendió en producción** (`REGISTRATION_ENABLED=true`, 1 dic 2026) después de que el aviso de privacidad se publicara y de que el frontend sirviera `/registro`. La casilla *¿Cómo se da de alta un negocio?* ya estaba cerrada desde el 24 nov y el MVP asumía «sin registro público»; el MVP, *Decisiones por validar* y *Registro de negocios: decisión* se corrigieron **primero en la wiki**, con su nota fechada, y solo después esta tabla y `docs/DEPLOY.md` sección 5 y `docs/ARCHITECTURE.md` sección «Alta de negocio». Lo que apareció al encenderla —**no hay recuperación de contraseña**— quedó como issue [#113](https://github.com/AGA-Studio/Member-Web/issues/113), no como decisión.
+>
+> Cambio de la wiki del 18 de noviembre de 2026 que este archivo refleja: «Backend: imágenes» ganó la casilla *¿Cómo llega el logo del negocio al pase de Google Wallet y al correo de la tarjeta?* —el logo se sirve por `GET /api/v1/public/logo/{business_id}.png` como PNG cuadrado, **única excepción** a «bucket privado con URLs firmadas»— y quedó cerrada la marca del pase: `issuerName` = «Member+» y `programName` = nombre del negocio. La casilla se corrigió **primero en la wiki**, con su viñeta fechada, y solo después esta tabla y `docs/ARCHITECTURE.md`, `docs/STORAGE.md` y `docs/TESTING.md`.
 >
 > Cambio de la wiki del 17 de noviembre de 2026 que este archivo refleja: «¿Cómo se respalda?» ganó la viñeta *Restaurada desde el panel el 17 nov 2026* —`POSTGRES_DB` quedó en `memberplus`, el *Import backup* restauró el dump del 16 nov con los conteos idénticos y el drill a base desechable sigue siendo manual—. Igual que el cambio anterior: la casilla se corrigió **primero en la wiki**, con su nota fechada, y solo después esta tabla y `docs/DEPLOY.md` sección 11.
 >
@@ -62,11 +64,11 @@ Un PR no las contradice. Si de verdad hay que cambiarlas, se cambia primero la c
 
 ## 2. Decisiones abiertas
 
-**Cinco casillas sin marcar.** Un PR no las resuelve: si el cambio las toca, se pide la decisión y no se asume. Lo que sigue entre paréntesis es lo que el MVP asume hoy, para que el código no se contradiga, no una decisión tomada.
+**Cuatro casillas sin marcar** (de cinco: *Alta de negocio* se cerró el 1 de diciembre de 2026 al encender el registro público). Un PR no las resuelve: si el cambio las toca, se pide la decisión y no se asume. Lo que sigue entre paréntesis es lo que el MVP asume hoy, para que el código no se contradiga, no una decisión tomada.
 
 | Abierta | Lo que asume el MVP |
 |---------|---------------------|
-| Alta de negocio | Por script o seed; sin formulario público ni aprobación en pantalla |
+| ~~Alta de negocio~~ *(cerrada el 1 dic 2026)* | Registro directo sin aprobación: `/registro` → `POST /registration/create`, con Turnstile y 5 altas por hora e IP. **Encendido en producción**; sin verificación de correo y sin recuperación de contraseña ([#113](https://github.com/AGA-Studio/Member-Web/issues/113)) |
 | Planes y cobro | Fuera del prototipo, sin pasarela |
 | Frontend Next como cliente puro | Sí: sin rutas API propias en Next |
 | Placa ESP32-S3 exacta | N16R8 con cámara, por confirmar antes de comprar |
@@ -74,7 +76,7 @@ Un PR no las contradice. Si de verdad hay que cambiarlas, se cambia primero la c
 
 ## 3. Fuera del alcance de lo que se construye ahora
 
-Pantalla de registro de negocio y su aprobación · planes y cobro (pantallas 5 y 14) · usuarios (11) y dispositivos (12) · configuración (13) y detalle del negocio (4) · reconocimiento facial · catálogo o inventario · canje de puntos · portal del cliente · sucursales · app móvil · reportes.
+~~Pantalla de registro de negocio y su aprobación~~ *(ya no aplica: se construyó y se encendió el 1 dic 2026; lo que sigue sin existir es la aprobación manual, que la decisión descartó)* · planes y cobro (pantallas 5 y 14) · usuarios (11) y dispositivos (12) · configuración (13) y detalle del negocio (4) · reconocimiento facial · catálogo o inventario · canje de puntos · portal del cliente · sucursales · app móvil · reportes.
 
 ## 4. Reglas con número
 

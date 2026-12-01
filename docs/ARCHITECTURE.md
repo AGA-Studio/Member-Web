@@ -429,7 +429,7 @@ sequenceDiagram
 
 - Corre como dueño de las tablas, sin `rls.activate()`, igual que el login: el negocio no existe hasta el `COMMIT`. El aislamiento entra cuando el admin nuevo inicia sesión.
 - Un plan de pago sin prueba responde 422 `plan_invalid`: se pide después y lo asigna la plataforma a mano, porque no hay pasarela.
-- Apagado por defecto (`REGISTRATION_ENABLED`): se enciende en producción al publicar el aviso de privacidad (#75). Sin verificación de correo en esta versión (punto abierto del equipo).
+- **Encendido en producción el 1 de diciembre de 2026** (`REGISTRATION_ENABLED=true`), después de publicar el aviso de privacidad (#75) y de que el frontend sirviera `/registro`; se verificó contra el API desplegado. Apagado por defecto en development y CI, donde la ruta responde 403 `registration_closed`. Sin verificación de correo en esta versión (punto abierto del equipo) y **sin recuperación de contraseña**: el alta crea la cuenta y el negocio la usa desde ese momento, así que una contraseña olvidada hoy solo se resuelve a mano en la base (issue [#113](https://github.com/AGA-Studio/Member-Web/issues/113)).
 
 ### Chat de IA del admin (issue #73)
 
