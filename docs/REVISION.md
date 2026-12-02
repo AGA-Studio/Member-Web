@@ -35,7 +35,7 @@ Un PR no las contradice. Si de verdad hay que cambiarlas, se cambia primero la c
 | Subir de nivel | Por cobro | Mejor nivel = más beneficio y más costo |
 | Vigencia | Precio por nivel (`price_cents`); meses configurables por negocio más adelante, renovación manual | Por ahora **12 meses fijos** (`VALIDITY_MONTHS`, corregida el 13 nov 2026); sin cobro automático |
 | Pagos de membresía | Se registran en tabla simple | Monto, fecha, método y quién lo registró; sin pasarela |
-| Planes del SaaS al alta | El negocio elige cualquier plan público y se le asigna solo; el cobro es simulado, no se pide aprobación | `registration_service.selectable` acepta todo plan `is_public`; sin prueba, el precio de lista se congela en `unit_price_cents`. Un plan oculto (Cadena) sigue siendo 422 `plan_invalid` |
+| Planes del SaaS al alta *(cerrada el 1 dic 2026 en la wiki: [Decisiones por validar](https://wiki.neyzt.org/doc/decisiones-por-validar-vIwlwjifkU) → alta de negocio, más [Planes y límites](https://wiki.neyzt.org/doc/planes-y-limites-propuesta-N6li3rLh4C) y [Registro de negocios](https://wiki.neyzt.org/doc/registro-de-negocios-decision-Z5dzocmJW2), las tres con nota fechada)* | El negocio elige cualquier plan público y se le asigna solo; el cobro es simulado, no se pide aprobación | `registration_service.selectable` acepta todo plan `is_public`; sin prueba, el precio de lista se congela en `unit_price_cents`. Un plan oculto (Cadena) sigue siendo 422 `plan_invalid` |
 | Cliente | No tiene cuenta | Solo administrador y empleado inician sesión |
 | Tarjeta | Una sola entidad con nivel, estado y vigencia | Una tarjeta por cliente; sin tabla "membresía" aparte |
 | Numeración | Id único global; se imprime un código corto aleatorio `MP-XXXXX`, único por negocio | 5 caracteres sin `0/O/1/I/L`; no es correlativo (corregida el 13 nov 2026) |
@@ -65,19 +65,20 @@ Un PR no las contradice. Si de verdad hay que cambiarlas, se cambia primero la c
 
 ## 2. Decisiones abiertas
 
-**Cuatro casillas sin marcar** (de cinco: *Alta de negocio* se cerró el 1 de diciembre de 2026 al encender el registro público). Un PR no las resuelve: si el cambio las toca, se pide la decisión y no se asume. Lo que sigue entre paréntesis es lo que el MVP asume hoy, para que el código no se contradiga, no una decisión tomada.
+**Cuatro casillas sin marcar**, las mismas cuatro de la wiki: verificación de correo al registrarse, frontend como cliente puro, placa del ESP32-S3 y Wi-Fi/energía/montaje. Desde la sincronización anterior también se cerró *Planes y cobro* (25 nov 2026, wiki: [Decisiones por validar](https://wiki.neyzt.org/doc/decisiones-por-validar-vIwlwjifkU)). Un PR no las resuelve: si el cambio las toca, se pide la decisión y no se asume. Lo que sigue entre paréntesis es lo que el MVP asume hoy, para que el código no se contradiga, no una decisión tomada.
 
 | Abierta | Lo que asume el MVP |
 |---------|---------------------|
-| ~~Alta de negocio~~ *(cerrada el 1 dic 2026)* | Registro directo sin aprobación: `/registro` → `POST /registration/create`, con Turnstile y 5 altas por hora e IP. **Encendido en producción**; sin verificación de correo y sin recuperación de contraseña ([#113](https://github.com/AGA-Studio/Member-Web/issues/113)) |
-| Planes y cobro | Fuera del prototipo, sin pasarela |
+| ~~Alta de negocio~~ *(cerrada el 1 dic 2026)* | Registro directo sin aprobación: `/registro` → `POST /registration/create`, con Turnstile y 5 altas por hora e IP. **Encendido en producción**; sin recuperación de contraseña ([#113](https://github.com/AGA-Studio/Member-Web/issues/113)) |
+| ~~Planes y cobro~~ *(cerrada el 25 nov 2026; el alta asigna sola desde el 1 dic)* | Catálogo con límites en la tabla `plans`, `businesses.plan_id` y `unit_price_cents`; sin pasarela, con el cobro simulado. La plataforma puede asignarlo a mano y el admin cambiarlo desde *Plan y uso*. El alta asigna cualquier plan público |
+| Verificación de correo al registrarse | No se verifica: el alta crea la cuenta y el negocio la usa |
 | Frontend Next como cliente puro | Sí: sin rutas API propias en Next |
 | Placa ESP32-S3 exacta | N16R8 con cámara, por confirmar antes de comprar |
 | Wi-Fi, energía y montaje | Portal cautivo, fuente de 5 V 2 A, carcasa |
 
 ## 3. Fuera del alcance de lo que se construye ahora
 
-~~Pantalla de registro de negocio y su aprobación~~ *(ya no aplica: se construyó y se encendió el 1 dic 2026; lo que sigue sin existir es la aprobación manual, que la decisión descartó)* · planes y cobro (pantallas 5 y 14) · usuarios (11) y dispositivos (12) · configuración (13) y detalle del negocio (4) · reconocimiento facial · catálogo o inventario · canje de puntos · portal del cliente · sucursales · app móvil · reportes.
+~~Pantalla de registro de negocio y su aprobación~~ *(ya no aplica: se construyó y se encendió el 1 dic 2026; lo que sigue sin existir es la aprobación manual, que la decisión descartó)* · ~~planes y cobro (pantallas 5 y 14)~~ *(ya no aplica: el catálogo, los límites y las pantallas 5 y 14 se construyeron el 25 nov 2026; lo que sigue fuera es la **pasarela**, el cobro real y la facturación)* · usuarios (11) y dispositivos (12) · configuración (13) y detalle del negocio (4) · reconocimiento facial · catálogo o inventario · canje de puntos · portal del cliente · sucursales · app móvil · reportes.
 
 ## 4. Reglas con número
 
