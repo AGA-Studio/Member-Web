@@ -833,7 +833,7 @@ Los criterios de aceptación de *Registro de negocios: decisión* (wiki).
 | `test_creates_business_admin_tiers_and_plan` | 201; negocio `active` en Gratis, nombre sin espacios sobrantes, email en minúscula y tres niveles vacíos | ✅ |
 | `test_the_admin_logs_in_to_an_empty_panel` | El admin nuevo entra por el login normal y ve su negocio, 3 niveles y 0 clientes | ✅ |
 | `test_a_plan_with_trial_starts_it` | `business` deja `trial_ends_at` a 30 días | ✅ |
-| `test_paid_or_hidden_plan_is_plan_invalid` / `test_unknown_plan_is_plan_invalid` | Mostrador (de pago sin prueba), Cadena (oculto) o un id inexistente → 422 `plan_invalid`, sin escribir nada | ✅ |
+| `test_hidden_plan_is_plan_invalid` / `test_unknown_plan_is_plan_invalid` | Cadena (oculto) o un id inexistente → 422 `plan_invalid`, sin escribir nada; `test_a_paid_plan_without_trial_is_contracted` prueba lo contrario con Mostrador: 201, sin prueba y con `unit_price_cents` en $199 | ✅ |
 | `test_taken_email_is_409_and_writes_nothing` | Email en uso (sin importar mayúsculas) → 409 `email_taken` y cero filas nuevas | ✅ |
 | `test_two_sign_ups_at_once_never_500` | Con la verificación previa apagada, el índice único detiene la segunda alta: 409 y nada a medias (H6) | ✅ |
 | `test_invalid_fields_are_422` | Nombres de 1 letra, email inválido o contraseña corta → 422 de FastAPI (4 casos) | ✅ |
