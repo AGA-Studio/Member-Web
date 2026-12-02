@@ -78,11 +78,29 @@ class TestSignUp:
     def test_a_plan_with_trial_starts_it(self, client: TestClient, session) -> None:
         data = client.post(URL, json=body(plan_id=plan_id(session, "business"))).json()
         assert data["plan_key"] == "business"
-        ends = as_utc(session.get(Business, data["business_id"]).trial_ends_at)
+        business = session.get(Business, data["business_id"])
+        ends = as_utc(business.trial_ends_at)
         assert timedelta(days=29, hours=23) < ends - utc_now() <= timedelta(days=30)
+        # A trial is not contracted yet: no agreed price until it ends.
+        assert business.unit_price_cents is None
 
-    @pytest.mark.parametrize("key", ["counter", "chain"])
-    def test_paid_or_hidden_plan_is_plan_invalid(self, client: TestClient, session, key) -> None:
+    def test_a_paid_plan_without_trial_is_contracted(self, client: TestClient, session) -> None:
+        """Any public plan can be taken at sign-up; the payment is simulated."""
+        response = client.post(URL, json=body(plan_id=plan_id(session, "counter")))
+        assert response.status_code == 201, response.text
+        data = response.json()
+        assert (data["plan_key"], data["plan"], data["trial_ends_at"]) == (
+            "counter",
+            "Mostrador",
+            None,
+        )
+        business = session.get(Business, data["business_id"])
+        assert business.trial_ends_at is None
+        # Contracted right away: the list price is frozen, like the panel does.
+        assert business.unit_price_cents == 19_900
+
+    @pytest.mark.parametrize("key", ["chain"])
+    def test_hidden_plan_is_plan_invalid(self, client: TestClient, session, key) -> None:
         before = counts(session)
         response = client.post(URL, json=body(plan_id=plan_id(session, key)))
         assert response.status_code == 422

@@ -6,10 +6,12 @@ plan, in a single transaction: either all of it is written or none of it.
 Rules:
 - Direct and without manual approval: the business is born `active`. What
   expires is the plan (a trial), never the access (`status`).
-- The plan must be one the public list offers (`is_public`) and one a business
-  can take by itself: free, or with a trial. A paid plan without a trial is
-  asked for later and assigned by the platform owner by hand (there is no
-  payment gateway), so here it is 422 `plan_invalid`.
+- The plan must be in the public list (`is_public`): any of them can be taken by
+  the business itself, paid ones included. The payment is simulated, like in the
+  panel, so a paid plan is contracted right away and its list price is frozen in
+  `businesses.unit_price_cents`; a plan with a trial is not contracted until the
+  trial ends. A hidden plan is still 422 `plan_invalid`: it was agreed by hand at
+  a special price and only the platform assigns it.
 - Three empty tiers (Básico, Plata, Oro): $0 and no benefits. A discount is a
   pricing decision of the business, not ours.
 - No email verification in this version (open point of the team).
@@ -52,10 +54,13 @@ _plan_invalid = ApiError(
 
 
 def selectable(plan: Plan | None) -> bool:
-    """A plan a new business can take by itself, without paying."""
-    if plan is None or not plan.is_public:
-        return False
-    return plan.price_cents == 0 or plan.trial_days > 0
+    """A plan a new business can take by itself: any public one.
+
+    The payment is simulated (no gateway), so the sign-up contracts a paid plan
+    the same way the panel does; a hidden plan was agreed by hand at a special
+    price and only the platform assigns it.
+    """
+    return plan is not None and plan.is_public
 
 
 def _chosen_plan(session: Session, plan_id: int | None) -> Plan:
@@ -77,13 +82,16 @@ def register(session: Session, data: RegistrationCreate) -> RegistrationResponse
     _ensure_email_available(session, email)
 
     trial_ends_at = utc_now() + timedelta(days=plan.trial_days) if plan.trial_days else None
+    # A plan with a trial is not contracted yet and a free one has no price; a
+    # paid plan without a trial is contracted at the sign-up (payment simulated),
+    # so its list price is frozen here, the same as when the panel assigns it.
+    unit_price_cents = plan.price_cents if plan.trial_days == 0 and plan.price_cents else None
     business = Business(
         name=data.business_name,
         status=BusinessStatus.ACTIVE,
         plan_id=plan.id,
         trial_ends_at=trial_ends_at,
-        # Nothing is contracted yet: a trial or a free plan has no agreed price.
-        unit_price_cents=None,
+        unit_price_cents=unit_price_cents,
     )
     session.add(business)
     try:
