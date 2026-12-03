@@ -37,6 +37,7 @@ def test_every_role_sees_the_plan(client: TestClient, free_business, email: str)
     assert plan == {
         "images_enabled": False,
         "exports_enabled": False,
+        "branding_enabled": False,
         "ai_enabled": False,
         "history_days": 60,
         # A cancelled card does not count; three active users (admin, employee, manager).
@@ -47,7 +48,14 @@ def test_every_role_sees_the_plan(client: TestClient, free_business, email: str)
 def test_no_prices_or_billing(client: TestClient, free_business) -> None:
     login(client, "manager.a@demo.mx")
     plan = client.get(ME).json()["plan"]
-    assert set(plan) == {"images_enabled", "exports_enabled", "ai_enabled", "history_days", "usage"}
+    assert set(plan) == {
+        "images_enabled",
+        "exports_enabled",
+        "branding_enabled",
+        "ai_enabled",
+        "history_days",
+        "usage",
+    }
 
 
 def test_unlimited_is_null(client: TestClient, session: Session, two_businesses) -> None:
@@ -64,7 +72,13 @@ def test_matches_plan_summary(client: TestClient, free_business) -> None:
     me = client.get(ME).json()["plan"]
     summary = client.get("/api/v1/plan/summary").json()
     assert me["usage"] == summary["usage"]
-    for key in ("images_enabled", "exports_enabled", "ai_enabled", "history_days"):
+    for key in (
+        "images_enabled",
+        "exports_enabled",
+        "branding_enabled",
+        "ai_enabled",
+        "history_days",
+    ):
         assert me[key] == summary["plan"][key]
 
 

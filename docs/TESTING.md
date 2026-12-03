@@ -812,6 +812,8 @@ Lee las rutas de `API_V1_ROUTERS` y el permiso que pide cada una (`require_permi
 | `TestCustomerCapacity` (`test_plan_limits.py`) | Alta hasta el límite y luego 409 `limit_reached`; una tarjeta cancelada libera su lugar; las tarjetas de otro negocio no cuentan; prueba vencida → límites de Gratis; `null` = sin límite | ✅ |
 | `TestUserCapacity` | Crear sobre el límite → 409; un usuario inactivo no cuenta; reactivar sobre el límite → 409 y sigue inactivo; editar a un usuario activo no se bloquea | ✅ |
 | `TestFeatures` | Sin `images_enabled`, logo, foto del cliente y foto de perfil → 403 `plan_required`; sin `exports_enabled`, `/movement/export` → 403; con el plan, 200; el permiso se revisa antes que el plan | ✅ |
+| `TestPrimaryColorNeedsBranding` (`test_business.py`) | Sin `branding_enabled`, cambiar `primary_color` → 403 `plan_required` y no toca el guardado; con plan de pago, 200; reenviar el mismo color y quitarlo siempre se permiten; guardar el nombre no choca con el candado | ✅ |
+| `test_without_branding_goes_back_to_member_plus_blue` (`test_card.py`) | La tarjeta pública devuelve `primary_color` y `primary_foreground` en `null` cuando el plan no incluye marca, aunque el negocio conserve su color guardado | ✅ |
 | `TestHistoryWindow` / `TestPlatform` | `history_days` oculta las compras viejas de `/movement/list` sin cambiar el saldo de puntos; sin límite salen todas; el dueño de plataforma no queda limitado | ✅ |
 
 | `TestSummary` (`test_plan_summary.py`) | `/plan/summary` con la forma del contrato (incluido `can_change_plan`) y el uso (las tarjetas canceladas no cuentan); prueba vigente; prueba vencida → Gratis con `assigned_plan_key` intacto; sin plan → Gratis; solo el admin (employee, manager y plataforma → 403; sin sesión → 401) | ✅ |

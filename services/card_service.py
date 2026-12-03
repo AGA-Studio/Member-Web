@@ -55,6 +55,7 @@ from services import (
     email_service,
     email_templates,
     logo_service,
+    plan_service,
     wallet_service,
 )
 from services.customer_service import as_utc, customer_status, utc_now
@@ -280,6 +281,13 @@ def _resolve(session: Session, token: str) -> tuple[Customer, Tier, Business]:
 
 def public_card(session: Session, token: str) -> PublicCardResponse:
     customer, tier, business = _resolve(session, token)
+    # Without `branding_enabled` the card is painted with Member+ blue. The stored
+    # color is not deleted: it comes back if the business returns to a paid plan.
+    color = (
+        business.primary_color
+        if plan_service.effective_plan(session, business).branding_enabled
+        else None
+    )
     return PublicCardResponse(
         business=PublicBusinessResponse(
             name=business.name,
@@ -287,8 +295,8 @@ def public_card(session: Session, token: str) -> PublicCardResponse:
             # email and the pass. The page may stay open longer than a signed
             # URL lives (1 h).
             logo_url=logo_service.pass_logo_url(business),
-            primary_color=business.primary_color,
-            primary_foreground=color_service.readable_foreground(business.primary_color),
+            primary_color=color,
+            primary_foreground=color_service.readable_foreground(color),
         ),
         full_name=customer.full_name,
         code=customer.code,

@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from models import Business
+from tests.api.test_plan_limits import error_code, set_plan
 from tests.conftest import login
 
 URL = "/api/v1/business/update"
@@ -155,6 +156,61 @@ class TestPrimaryColor:
         login(client, "employee.a@demo.mx")
         assert client.get(ME_URL).json()["business"]["primary_color"] == "#b91c1c"
         assert client.patch(URL, json={"primary_color": "#000000"}).status_code == 403
+
+
+class TestPrimaryColorNeedsBranding:
+    """The color is part of the brand: the free plan keeps Member+ blue."""
+
+    def test_free_plan_is_403(self, admin: TestClient, session: Session, two_businesses) -> None:
+        set_plan(session, two_businesses["business_a"], "free")
+        response = admin.patch(URL, json={"primary_color": "#b91c1c"})
+        assert response.status_code == 403
+        assert error_code(response) == "plan_required"
+        assert stored(session, two_businesses).primary_color is None
+
+    def test_paid_plan_sets_the_color(
+        self, admin: TestClient, session: Session, two_businesses
+    ) -> None:
+        set_plan(session, two_businesses["business_a"], "counter")
+        response = admin.patch(URL, json={"primary_color": "#b91c1c"})
+        assert response.status_code == 200
+        assert stored(session, two_businesses).primary_color == "#b91c1c"
+
+    def test_name_changes_without_touching_the_color(
+        self, admin: TestClient, session: Session, two_businesses
+    ) -> None:
+        """A settings form on a free plan can still save the rest of the card."""
+        set_plan(session, two_businesses["business_a"], "free")
+        response = admin.patch(URL, json={"name": "Café Aurora"})
+        assert (response.status_code, response.json()["name"]) == (200, "Café Aurora")
+
+    def test_free_plan_keeps_a_color_it_already_had(
+        self, admin: TestClient, session: Session, two_businesses
+    ) -> None:
+        """Lowering the plan never deletes the stored color; it cannot change it.
+
+        Sending the same color back (a form that still has the field) is fine:
+        otherwise saving the name would fail on a business that dropped down.
+        """
+        business = two_businesses["business_a"]
+        set_plan(session, business, "counter")
+        admin.patch(URL, json={"primary_color": "#b91c1c"})
+        set_plan(session, business, "free")
+
+        assert admin.patch(URL, json={"primary_color": "#b91c1c"}).status_code == 200
+        assert admin.patch(URL, json={"primary_color": "#000000"}).status_code == 403
+        assert stored(session, two_businesses).primary_color == "#b91c1c"
+
+    def test_removing_the_color_is_always_allowed(
+        self, admin: TestClient, session: Session, two_businesses
+    ) -> None:
+        business = two_businesses["business_a"]
+        set_plan(session, business, "counter")
+        admin.patch(URL, json={"primary_color": "#b91c1c"})
+        set_plan(session, business, "free")
+
+        assert admin.patch(URL, json={"primary_color": None}).status_code == 200
+        assert stored(session, two_businesses).primary_color is None
 
 
 class TestPermissions:
