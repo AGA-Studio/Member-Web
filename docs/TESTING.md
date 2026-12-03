@@ -973,6 +973,7 @@ Contrato del frontend, sección 6. Las compras se registran con `/checkout/creat
 | Clase | Qué verifica | Resultado |
 |-------|--------------|-----------|
 | `TestList` | Forma exacta del movimiento (`cashier_name`, `points_delta`, sin `register_name`); su id es el del comprobante; más reciente primero; `summary` suma todo el conjunto filtrado aunque la página sea de 1; sin compras todo en 0; filtro por cliente; `q` por nombre o código sin distinguir mayúsculas, no por correo; `from`/`to` inclusivos y sin zona = UTC; "últimos 7 días"; página fuera de rango → la última; cliente desconocido → lista vacía; parámetros inválidos → 422 | ✅ |
+| `TestList` (agregados) | `summary.daily` suma exactamente los totales del conjunto y trae una fila por día con compras; respeta el filtro de fechas; `summary.top_customers` ordena por lo pagado y no se corta con la página (`page_size=1` sigue devolviendo el top completo) | ✅ |
 | `TestExport` | `text/csv; charset=utf-8`, `attachment` con nombre `movimientos-AAAAMMDD.csv` y BOM; columnas en orden e importes en pesos (`1000.00`, `25.50`); mismos filtros que `list` sin paginar; sin compras solo el encabezado; una celda que empieza con `=` sale con `'` | ✅ |
 | `TestHelpers` | `pesos` (0, centavos sueltos, negativos) y `safe_cell` (`=`, `+`, `-`, `@`, vacío) | ✅ |
 | `TestPermissions` | `employee` y `platform` → 403 en las dos rutas; sin sesión → 401 | ✅ |
