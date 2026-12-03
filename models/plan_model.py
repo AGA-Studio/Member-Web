@@ -30,6 +30,9 @@ class Plan(SQLModel, table=True):
     history_days: int | None = Field(default=None)
     images_enabled: bool = Field(default=False)
     exports_enabled: bool = Field(default=False)
+    # The business can stamp its own color on the interface. The free plan keeps
+    # Member+ blue; the stored color is never deleted when a business drops down.
+    branding_enabled: bool = Field(default=False)
     ai_enabled: bool = Field(default=False)
     ai_messages_month: int = Field(default=0)
     # Days of this plan a new business gets for free, once (0 = no trial).

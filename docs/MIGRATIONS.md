@@ -209,6 +209,8 @@ Quince migraciones hasta la fecha. El orden de la cadena es el de `down_revision
 | `e4a7b9c1d3f5` | `2026_11_18_2000-e4a7b9c1d3f5_enable_row_level_security.py` | Escrita a mano, solo PostgreSQL. Crea el rol `memberplus_tenant` y la política `tenant_isolation` en cada tabla de negocio (Row Level Security). |
 | `0fad7d4917d8` | `2026_11_24_2000-0fad7d4917d8_add_manager_role.py` | Escrita a mano, solo PostgreSQL. Agrega `manager` al tipo `role` (`ALTER TYPE ... ADD VALUE`). PostgreSQL no borra valores de un `ENUM`: el `downgrade` pasa a los managers a `employee` y reconstruye el tipo. |
 | `613f061889d5` | `2026_11_24_2100-613f061889d5_add_plans.py` | Crea `plans` y carga el catálogo (copia congelada de `plan_service.CATALOG`); agrega `businesses.plan_id`, `trial_ends_at` y `unit_price_cents`. Los negocios que ya existían quedan en el plan `business` sin prueba. En PostgreSQL, el rol del negocio solo lee `plans`. |
+| `a7c2e9f41b3d` | `2026_11_30_2100-a7c2e9f41b3d_add_password_changed_at_to_users.py` | Agrega `users.password_changed_at` (nullable): cierra las sesiones anteriores al cambiar la contraseña. |
+| `98b78901aa0c` | `2026_12_03_2058-98b78901aa0c_add_plan_branding.py` | Agrega `plans.branding_enabled` y lo enciende en todos los planes menos `free` (`UPDATE ... WHERE key <> 'free'`): el plan Gratis se queda con el azul de Member+. |
 
 ```mermaid
 flowchart LR
@@ -227,7 +229,9 @@ flowchart LR
     R12 --> R13["e4a7b9c1d3f5<br/>row level security"]
     R13 --> R14["0fad7d4917d8<br/>manager role"]
     R14 --> R15["613f061889d5<br/>plans"]
-    R15 --> HEAD(["head"])
+    R15 --> R16["a7c2e9f41b3d<br/>password changed"]
+    R16 --> R17["98b78901aa0c<br/>plan branding"]
+    R17 --> HEAD(["head"])
 ```
 
 SQL de la primera migración en PostgreSQL (`uv run alembic upgrade f689e0ec2cd6 --sql`). Crea los `ENUM` en mayúscula; la segunda migración los renombra:

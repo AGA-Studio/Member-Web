@@ -13,7 +13,7 @@ from sqlmodel import Session, select
 
 from core.config import settings
 from models import BusinessStatus, CardDelivery, CardEmail, Customer, TierFinish
-from services import email_service, logo_service, wallet_service
+from services import email_service, logo_service, plan_service, wallet_service
 from tests.api.test_customer import add_customer, add_tier
 from tests.conftest import login
 from tests.smtp_server import SmtpServer
@@ -408,6 +408,24 @@ class TestPublicCard:
             "#facc15",
             "#000000",
         )
+
+    def test_without_branding_goes_back_to_member_plus_blue(
+        self, admin, cards, session: Session
+    ) -> None:
+        """The public card follows the plan: the stored color is kept, not shown."""
+        admin.patch("/api/v1/business/update", json={"primary_color": "#facc15"})
+        business = cards["business"]
+        plan = plan_service.get_by_key(session, "free")
+        assert plan is not None
+        business.plan_id = plan.id
+        session.add(business)
+        session.commit()
+
+        token = new_link(admin, cards["active"])
+        body = admin.get(f"{CARD}/{token}").json()["business"]
+        assert (body["primary_color"], body["primary_foreground"]) == (None, None)
+        session.refresh(business)
+        assert business.primary_color == "#facc15"
 
     def test_is_never_cached(self, admin, cards) -> None:
         token = new_link(admin, cards["active"])

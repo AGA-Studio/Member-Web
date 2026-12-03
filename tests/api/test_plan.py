@@ -26,6 +26,7 @@ def test_shape(client: TestClient) -> None:
         "history_days",
         "images_enabled",
         "exports_enabled",
+        "branding_enabled",
         "ai_enabled",
         "ai_messages_month",
         "trial_days",

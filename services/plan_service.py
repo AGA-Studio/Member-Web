@@ -46,6 +46,7 @@ class Feature(StrEnum):
 
     IMAGES = "images"
     EXPORTS = "exports"
+    BRANDING = "branding"
     AI = "ai"
 
 
@@ -58,7 +59,7 @@ def as_utc(moment: datetime) -> datetime:
 
 
 # key, name, price_cents, customers, users, devices, history_days,
-# images, exports, ai, ai_messages_month, trial_days, is_default, is_public
+# images, exports, branding, ai, ai_messages_month, trial_days, is_default, is_public
 CATALOG: list[dict] = [
     {
         "key": "free",
@@ -70,6 +71,7 @@ CATALOG: list[dict] = [
         "history_days": 60,
         "images_enabled": False,
         "exports_enabled": False,
+        "branding_enabled": False,
         "ai_enabled": False,
         "ai_messages_month": 0,
         "trial_days": 0,
@@ -87,6 +89,7 @@ CATALOG: list[dict] = [
         "history_days": 365,
         "images_enabled": True,
         "exports_enabled": True,
+        "branding_enabled": True,
         "ai_enabled": False,
         "ai_messages_month": 0,
         "trial_days": 0,
@@ -104,6 +107,7 @@ CATALOG: list[dict] = [
         "history_days": None,
         "images_enabled": True,
         "exports_enabled": True,
+        "branding_enabled": True,
         "ai_enabled": True,
         "ai_messages_month": 100,
         "trial_days": 30,
@@ -121,6 +125,7 @@ CATALOG: list[dict] = [
         "history_days": None,
         "images_enabled": True,
         "exports_enabled": True,
+        "branding_enabled": True,
         "ai_enabled": True,
         "ai_messages_month": 300,
         "trial_days": 0,
@@ -279,6 +284,7 @@ def session_plan(session: Session, business: Business) -> SessionPlanResponse:
     return SessionPlanResponse(
         images_enabled=plan.images_enabled,
         exports_enabled=plan.exports_enabled,
+        branding_enabled=plan.branding_enabled,
         ai_enabled=plan.ai_enabled,
         history_days=plan.history_days,
         usage=_usage_response(session, plan, business.id),

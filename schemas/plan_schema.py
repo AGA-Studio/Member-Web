@@ -20,6 +20,7 @@ class PlanResponse(BaseModel):
     history_days: int | None
     images_enabled: bool
     exports_enabled: bool
+    branding_enabled: bool
     ai_enabled: bool
     ai_messages_month: int
     trial_days: int
@@ -49,6 +50,7 @@ class SessionPlanResponse(BaseModel):
 
     images_enabled: bool
     exports_enabled: bool
+    branding_enabled: bool
     ai_enabled: bool
     history_days: int | None
     usage: PlanUsageResponse
