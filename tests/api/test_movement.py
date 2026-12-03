@@ -123,12 +123,71 @@ class TestList:
         body = client.get(f"{BASE}/list", params={"page_size": 1}).json()
         assert (body["total"], len(body["items"])) == (3, 1)
         # Laura 85 000 + Ricardo 17 000 + Laura 21 250 base minus 2 550 cashback used.
-        assert body["summary"] == {
-            "count": 3,
-            "collected_cents": 85_000 + 17_000 + 18_700,
-            "discount_cents": 15_000 + 3_000 + 3_750,
-            "cashback_used_cents": 2_550,
-        }
+        summary = body["summary"]
+        assert (summary["count"], summary["collected_cents"]) == (3, 85_000 + 17_000 + 18_700)
+        assert summary["discount_cents"] == 15_000 + 3_000 + 3_750
+        assert summary["cashback_used_cents"] == 2_550
+
+    def test_summary_daily_sums_to_the_totals(
+        self, client: TestClient, session: Session, history
+    ) -> None:
+        summary = client.get(f"{BASE}/list", params={"page_size": 1}).json()["summary"]
+        daily = summary["daily"]
+        assert sum(day["count"] for day in daily) == summary["count"]
+        assert sum(day["collected_cents"] for day in daily) == summary["collected_cents"]
+        assert sum(day["discount_cents"] for day in daily) == summary["discount_cents"]
+        assert sum(day["cashback_used_cents"] for day in daily) == summary["cashback_used_cents"]
+
+    def test_summary_daily_has_one_row_per_day(
+        self, client: TestClient, session: Session, history
+    ) -> None:
+        daily = client.get(f"{BASE}/list").json()["summary"]["daily"]
+
+        def day_of(key: str) -> str:
+            return as_utc(session.get(Purchase, history[key]).created_at).date().isoformat()
+
+        assert daily == [
+            {
+                "date": day_of("laura_old"),
+                "count": 1,
+                "collected_cents": 85_000,
+                "discount_cents": 15_000,
+                "cashback_used_cents": 0,
+            },
+            {
+                "date": day_of("ricardo"),
+                "count": 1,
+                "collected_cents": 17_000,
+                "discount_cents": 3_000,
+                "cashback_used_cents": 0,
+            },
+            {
+                "date": day_of("laura_new"),
+                "count": 1,
+                "collected_cents": 18_700,
+                "discount_cents": 3_750,
+                "cashback_used_cents": 2_550,
+            },
+        ]
+
+    def test_summary_daily_follows_the_date_filter(self, client: TestClient, history) -> None:
+        daily = client.get(
+            f"{BASE}/list", params={"from": (NOW - timedelta(days=7)).isoformat()}
+        ).json()["summary"]["daily"]
+        assert len(daily) == 1
+        assert daily[0]["collected_cents"] == 18_700
+
+    def test_top_customers_rank_by_what_they_paid(
+        self, client: TestClient, people, history
+    ) -> None:
+        top = client.get(f"{BASE}/list").json()["summary"]["top_customers"]
+        # Laura: 85 000 + 18 700 in two visits. Ricardo: 17 000 in one.
+        assert [(row["customer_id"], row["count"], row["collected_cents"]) for row in top] == [
+            (people["laura"].id, 2, 85_000 + 18_700),
+            (people["ricardo"].id, 1, 17_000),
+        ]
+        assert top[0]["full_name"] == "Laura Méndez"
+        assert top[0]["code"] == "MP-4F7K2"
 
     def test_without_purchases_summary_is_zero(self, client: TestClient, people) -> None:
         login(client, "admin.a@demo.mx")
@@ -143,6 +202,8 @@ class TestList:
                 "collected_cents": 0,
                 "discount_cents": 0,
                 "cashback_used_cents": 0,
+                "daily": [],
+                "top_customers": [],
             },
         }
 

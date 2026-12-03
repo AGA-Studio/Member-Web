@@ -8,7 +8,10 @@ Rules:
 - Newest first (`created_at`, then `id`).
 - `q` searches the customer's name or card code, ignoring case.
 - `date_from` and `date_to` are inclusive. A date without time zone is UTC.
-- `summary` adds up the whole filtered set, not just the page.
+- `summary` adds up the whole filtered set, not just the page. Besides the four
+  totals it carries `daily` (one row per UTC day with purchases) and
+  `top_customers` (the five who paid the most): a page of rows is not enough to
+  draw a 90-day chart once a business has thousands of purchases.
 - The CSV amounts are pesos with two decimals. A cell that starts with `=`,
   `+`, `-` or `@` gets a leading `'` so a spreadsheet does not run it as a
   formula.
@@ -27,9 +30,11 @@ from models.purchase_model import Purchase
 from models.user_model import User
 from schemas.checkout_schema import CustomerRefResponse
 from schemas.movement_schema import (
+    MovementDayResponse,
     MovementPageResponse,
     MovementResponse,
     MovementSummaryResponse,
+    MovementTopCustomerResponse,
 )
 from services import plan_service
 from services.customer_service import as_utc
@@ -48,6 +53,9 @@ CSV_HEADER = [
     "Cashback usado",
 ]
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+# How many customers the summary ranks: what the dashboard shows, no more.
+TOP_CUSTOMERS = 5
 
 
 def _utc(moment: datetime) -> datetime:
@@ -139,7 +147,70 @@ def _summary(session: Session, conditions: list[ColumnElement[bool]]) -> Movemen
         collected_cents=int(collected),
         discount_cents=int(discount),
         cashback_used_cents=int(cashback_used),
+        daily=_daily(session, conditions),
+        top_customers=_top_customers(session, conditions),
     )
+
+
+def _daily(session: Session, conditions: list[ColumnElement[bool]]) -> list[MovementDayResponse]:
+    """One row per UTC day that has purchases: the set can span years, so no gaps."""
+    day = func.date(Purchase.created_at)
+    rows = session.exec(
+        select(
+            day,
+            func.count(Purchase.id),
+            func.coalesce(func.sum(Purchase.total_cents), 0),
+            func.coalesce(func.sum(Purchase.discount_cents), 0),
+            func.coalesce(func.sum(Purchase.cashback_used_cents), 0),
+        )
+        .select_from(Purchase)
+        .join(Customer, Customer.id == Purchase.customer_id)
+        .where(*conditions)
+        .group_by(day)
+        .order_by(day)
+    ).all()
+    return [
+        MovementDayResponse(
+            date=row[0],
+            count=row[1],
+            collected_cents=int(row[2]),
+            discount_cents=int(row[3]),
+            cashback_used_cents=int(row[4]),
+        )
+        for row in rows
+    ]
+
+
+def _top_customers(
+    session: Session, conditions: list[ColumnElement[bool]]
+) -> list[MovementTopCustomerResponse]:
+    """Ranked by what each customer paid, over the whole set and not the page."""
+    collected = func.coalesce(func.sum(Purchase.total_cents), 0)
+    rows = session.exec(
+        select(
+            Customer.id,
+            Customer.code,
+            Customer.full_name,
+            func.count(Purchase.id),
+            collected,
+        )
+        .select_from(Purchase)
+        .join(Customer, Customer.id == Purchase.customer_id)
+        .where(*conditions)
+        .group_by(Customer.id, Customer.code, Customer.full_name)
+        .order_by(collected.desc(), Customer.id)
+        .limit(TOP_CUSTOMERS)
+    ).all()
+    return [
+        MovementTopCustomerResponse(
+            customer_id=row[0],
+            code=row[1],
+            full_name=row[2],
+            count=row[3],
+            collected_cents=int(row[4]),
+        )
+        for row in rows
+    ]
 
 
 def list_movements(
